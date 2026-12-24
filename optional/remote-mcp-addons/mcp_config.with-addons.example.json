@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "vibe-browser": {
+      "url": "http://127.0.0.1:8788/mcp"
+    },
+    "keenable-optional": {
+      "url": "https://api.keenable.ai/mcp"
+    },
+    "tinyfish-optional": {
+      "url": "https://agent.tinyfish.ai/mcp"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vibe-oauth-gateway",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-24",
+  "compatibility_flags": [
+    "global_fetch_strictly_public"
+  ],
+  "workers_dev": false,
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "<YOUR_CLOUDFLARE_KV_NAMESPACE_ID>"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "vibe-oauth.example.com",
+      "custom_domain": true
+    }
+  ]
+}
