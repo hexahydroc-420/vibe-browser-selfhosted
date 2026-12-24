@@ -207,7 +207,10 @@ export class FrameRecovery{
    }
    if(n==='frame_click'||n==='frame_fill'){
      const ref=this.refs.get(String(args.uid));
-     if(!ref)return null;
+     if(!ref){
+       if(args.allowExternalCdp===true)return null;
+       return reply(ERR+'Unknown/expired frame ref; refresh frame_snapshot on this tab',true);
+     }
      if(ref.backend!=='extension')return null;
      if(ref.tabId!==id||ref.url!==tab.url||Date.now()-ref.created>REF_TTL)return reply(ERR+'Unknown/expired frame ref; refresh snapshot',true);
      if(n==='frame_fill'&&(typeof args.value!=='string'||args.value.length>4096))return reply(ERR+'Fill value must be a string of at most 4096 characters',true);
