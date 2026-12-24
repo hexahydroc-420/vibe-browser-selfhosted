@@ -103,8 +103,9 @@ All machine-specific paths are configurable via environment variables and defaul
 ### A. Faster Initial Search & JS-Fetch Offload (Keenable / TinyFish)
 If you want to accelerate initial public web search and avoid opening local browser tabs (or hitting search-engine CAPTCHAs), you can optionally add hosted remote MCP servers alongside your local Vibe Browser:
 
-- **Keenable (`https://api.keenable.ai/mcp`)**: ~0.5s/query, generous free tier (100,000 req/month authenticated, plus keyless public pool). Ideal for primary initial search (`search_web_pages`).
-- **TinyFish (`https://agent.tinyfish.ai/mcp`)**: Free Hobby tier includes `search` (500 req/hr) and `fetch_content` (1,000 URLs/day) for live search failover and cloud-rendered JS/SPA page fetching. If connecting via a gateway/portal, disable metered tools so paid wallet credits are never consumed unintentionally.
+- **Keenable (`https://api.keenable.ai/mcp`)**: ~0.5s/query, generous free tier ($400/mo = 100,000 searches or page fetches/month, `search.extra_result` is $0 so `max_results: 10–20` is free). Pair `search_web_pages` with `fetch_page_content` (up to 20 URLs/call + server-side `prompt` extraction at no extra cost).
+- **TinyFish (`https://agent.tinyfish.ai/mcp`)**: Free Hobby tier includes `search` (500 req/hr & 12,000/day, with `location`/`language`/`recency_minutes`) and `fetch_content` (1,000 URLs/day, up to 10 URLs/call, residential IP + anti-bot + `include_selectors`/`ttl`). Optionally expose `run_web_automation` (~$0.016/step from prepaid Wallet, auto-closes) strictly as an emergency cloud backup when your self-hosted PC is offline, while keeping all other metered tools disabled.
+- When using external search MCPs, start your local server with `-LocalSearchMode fallback` (`VIBE_LOCAL_SEARCH_MODE=fallback`) so `research_multi_search` requires an explicit `fallbackReason`.
 
 See [`optional/remote-mcp-addons/mcp_config.with-addons.example.json`](./optional/remote-mcp-addons/mcp_config.with-addons.example.json) and [`optional/remote-mcp-addons/vibe-browser-research-SKILL.md`](./optional/remote-mcp-addons/vibe-browser-research-SKILL.md).
 
