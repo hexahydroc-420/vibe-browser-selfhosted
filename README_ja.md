@@ -93,6 +93,7 @@ http://127.0.0.1:8788/mcp
 | `VIBE_TRANSIENT_DIR` | `<os.tmpdir>/vibe-mcp-transient` | メディア解析用の一時作業ディレクトリ |
 | `VIBE_ARCHIVE_DIR` | `<os.tmpdir>/vibe-mhtml-archives` | ローカル MHTML アーカイブ保存先 |
 | `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | 公開ニュース取得キャッシュ保存先 |
+| `VIBE_LOCAL_SEARCH_MODE` | `enabled` | ローカル検索（`research_multi_search`）の制御モード：`enabled`（セルフホスト単体既定）、`fallback`（外部検索 MCP 併用時に `fallbackReason` 指定を要求）、`disabled`（無効化）。`Start-LocalHttpMcp.ps1 -LocalSearchMode fallback` でも指定可 |
 | `VIBE_CLOUD_SSH_HOST` | *（無効）* | 任意の外部 SSH オフロード先ホスト名 |
 
 ---

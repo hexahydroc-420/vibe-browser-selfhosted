@@ -93,6 +93,7 @@ All machine-specific paths are configurable via environment variables and defaul
 | `VIBE_TRANSIENT_DIR` | `<os.tmpdir>/vibe-mcp-transient` | Transient workspace for media range/interval ops |
 | `VIBE_ARCHIVE_DIR` | `<os.tmpdir>/vibe-mhtml-archives` | Directory for local MHTML archive storage |
 | `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | Directory for public news evidence cache |
+| `VIBE_LOCAL_SEARCH_MODE` | `enabled` | Local browser search policy: `enabled` (default for standalone PC), `fallback` (require `fallbackReason` when external search MCPs like Keenable/TinyFish are configured), or `disabled` |
 | `VIBE_CLOUD_SSH_HOST` | *(disabled)* | Optional SSH host alias for remote HTTP offload |
 
 ---

@@ -21,7 +21,7 @@ export function validateSequence(a){
 // No caller code, timers, remote callbacks, global mouse, form submission or navigation.
 export function executeInPage(plan,expected,deadline){
  const start=performance.now(),results=[];
- const state=()=>[performance.timeOrigin,location.href,document.visibilityState,document.readyState,innerWidth,innerHeight];
+ const state=()=>[performance.timeOrigin,location.origin+location.pathname,document.visibilityState,document.readyState,innerWidth,innerHeight];
  const stable=()=>Date.now()<deadline&&JSON.stringify(state())===JSON.stringify(expected)&&document.visibilityState==='hidden'&&document.readyState==='complete'&&window===window.top;
  const visibleText=()=>String(document.body?.innerText??'').slice(0,200000);
  const normalize=x=>String(x??'').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase();
@@ -29,7 +29,7 @@ export function executeInPage(plan,expected,deadline){
   return el.isConnected&&!el.matches(':disabled,[aria-disabled=true],[readonly]')&&!el.closest('[inert],[aria-hidden=true],[hidden]')&&cs.display!=='none'&&cs.visibility==='visible'&&cs.pointerEvents!=='none'&&r.width>0&&r.height>0&&x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&el.contains(document.elementFromPoint(x,y))};
  const failure=(reason,unknown=false)=>({ok:false,reason,results,completed:results.filter(x=>x.ok).length,unknown,elapsedMs:performance.now()-start});
  if(!stable()||document.querySelector('iframe,frame'))return failure('document_or_deadline_guard');
- const find=(kind,label)=>{const all=document.querySelectorAll(kind==='fill'?'input,textarea':'button,input[type=button],input[type=submit],a,[role=button]');if(all.length>2048)return null;const target=normalize(label),hits=[...all].filter(el=>[el.innerText,el.getAttribute('aria-label'),el.title,el.tagName==='INPUT'&&el.type==='button'?el.value:null,...Array.from(el.labels??[],l=>l.innerText)].some(x=>x!=null&&normalize(x)===target));return hits.length===1&&safe(hits[0])?hits[0]:null};
+ const find=(kind,label)=>{const all=document.querySelectorAll(kind==='fill'?'input,textarea':'button,input[type=button],input[type=submit],a,[role=button]');if(all.length>2048)return null;const target=normalize(label),hits=[...all].filter(el=>[el.innerText,el.getAttribute('aria-label'),el.getAttribute('placeholder'),el.title,el.tagName==='INPUT'&&el.type==='button'?el.value:null,...Array.from(el.labels??[],l=>l.innerText)].some(x=>x!=null&&normalize(x)===target));return hits.length===1&&safe(hits[0])?hits[0]:null};
  const clickIndex=plan.steps.findIndex(s=>s.action==='click');
  const postconditions=clickIndex<0?[]:[...new Set([...(plan.waitForText?[plan.waitForText]:[]),...plan.steps.slice(clickIndex+1).filter(s=>s.action==='assert_text').map(s=>s.text)])];
  for(let i=0;i<plan.steps.length;i++){const s=plan.steps[i];if(!stable())return failure('document_or_deadline_guard');
@@ -62,7 +62,7 @@ export function createSequenceRunner({maxRecords=256,ttlMs=600000}={}){
   const record={active:true,until:start+ttlMs};records.set(a.operationId,record);
   let dispatched=false,result;const check=()=>{if(signal?.aborted)throw Error('cancelled');if(!live())throw Error('connection_changed');if(Date.now()>=deadline)throw Error('deadline')};
   const invoke=async(n,p)=>{check();const r=await bridge(n,{tabId:a.tabId,...p},Math.max(1,deadline-Date.now()));check();return unpack(r)};
-  const probe='[performance.timeOrigin,location.href,document.visibilityState,document.readyState,innerWidth,innerHeight]';
+  const probe='[performance.timeOrigin,location.origin+location.pathname,document.visibilityState,document.readyState,innerWidth,innerHeight]';
   try{
    const guard=await invoke('virtual_input',{engine:'dom',steps:[{action:'wait',ms:1}]});if(guard.ok!==true)throw Error('ownership_guard_denied');
    const expected=await invoke('evaluate_script',{function:'()=>'+probe});
