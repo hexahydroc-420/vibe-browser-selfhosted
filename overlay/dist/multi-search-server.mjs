@@ -1,13 +1,16 @@
 import {ENGINES,buildUrl,normalizeUrl,classify,extractSnapshot,mergeResults,inventory} from './search-core.mjs';
 import {publicResearch,publicUrl} from './research-public.bundle.mjs';
 import {setTimeout as sleep} from 'node:timers/promises';
-export const multiSearchSchema={name:'research_multi_search',description:'Search up to four public search engines with one or two explicit public queries using owned background tabs; merge deduplicated result URLs with provenance. Brave displayed URLs are separately verified by anonymous HTTP; no account-specific result search or challenge bypass. No existing tabs are read or changed.',inputSchema:{type:'object',additionalProperties:false,required:['queries'],properties:{queries:{type:'array',minItems:1,maxItems:2,items:{type:'string',minLength:1,maxLength:300}},engines:{type:'array',minItems:1,maxItems:4,uniqueItems:true,items:{type:'string',enum:['google','bing','brave','startpage','yahoo']}},maxPerEngine:{type:'integer',minimum:1,maximum:8,default:5},maxChars:{type:'integer',minimum:2000,maximum:24000,default:12000}}},annotations:{title:'Research Multi Search',readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}};
+const LOCAL_SEARCH_MODE=(()=>{const m=String(process.env.VIBE_LOCAL_SEARCH_MODE??'enabled').trim().toLowerCase();return ['enabled','fallback','disabled'].includes(m)?m:'enabled'})();
+const FALLBACK_REASONS=['external_unavailable','external_insufficient','serp_verification','regional_exact'];
+const baseDesc='Search up to four public search engines with one or two explicit public queries using owned background tabs; merge deduplicated result URLs with provenance. Brave displayed URLs are separately verified by anonymous HTTP; no account-specific result search or challenge bypass. No existing tabs are read or changed.';
+export const multiSearchSchema={name:'research_multi_search',description:LOCAL_SEARCH_MODE==='fallback'?'[DEPRECATED / FALLBACK ONLY] Prefer integrated external search MCPs (e.g. keenable_search_web_pages, tinyfish_search) first. Pass fallbackReason when external search is unavailable/insufficient or multi-engine SERP verification is required. '+baseDesc:LOCAL_SEARCH_MODE==='disabled'?'[DISABLED BY VIBE_LOCAL_SEARCH_MODE=disabled] Use external search MCPs instead. '+baseDesc:baseDesc,inputSchema:{type:'object',additionalProperties:false,required:['queries'],properties:{queries:{type:'array',minItems:1,maxItems:2,items:{type:'string',minLength:1,maxLength:300}},engines:{type:'array',minItems:1,maxItems:4,uniqueItems:true,items:{type:'string',enum:['google','bing','brave','startpage','yahoo']}},maxPerEngine:{type:'integer',minimum:1,maximum:8,default:5},maxChars:{type:'integer',minimum:2000,maximum:24000,default:12000},fallbackReason:{type:'string',enum:FALLBACK_REASONS,description:'Required when VIBE_LOCAL_SEARCH_MODE=fallback: explain why external search MCP could not be used.'}}},annotations:{title:'Research Multi Search',readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}};
 const stats={calls:0,completed:0,failed:0,opened:0,closed:0,braveVerified:0,braveRejected:0,guardRetries:0,braveConversationNormalized:0,cacheHits:0,coalesced:0,queuedTotal:0,queuePeak:0,queueTimeouts:0,queueRejected:0,identityReasons:{}};let busy=false;
 const SEARCH_CACHE_TTL_MS=60000,SEARCH_CACHE_MAX=24,SEARCH_QUEUE_MAX=4,SEARCH_QUEUE_WAIT_MS=40000;
 const searchCache=new Map(),inflightSearches=new Map(),waitQueue=[];
 function searchCacheKey({queries,engines,max,cap}){return JSON.stringify([queries.map(q=>q.trim()),[...engines].sort(),max,cap]);}
 function pruneSearchCache(now=Date.now()){for(const [k,v] of searchCache)if(v.until<=now)searchCache.delete(k);}
-export const searchStatus=()=>({...stats,identityReasons:{...stats.identityReasons},busy,queued:waitQueue.length,cacheEntries:searchCache.size,cacheTtlMs:SEARCH_CACHE_TTL_MS,maxQueue:SEARCH_QUEUE_MAX});
+export const searchStatus=()=>({...stats,localSearchMode:LOCAL_SEARCH_MODE,identityReasons:{...stats.identityReasons},busy,queued:waitQueue.length,cacheEntries:searchCache.size,cacheTtlMs:SEARCH_CACHE_TTL_MS,maxQueue:SEARCH_QUEUE_MAX});
 export function _resetSearchStateForTest(){searchCache.clear();inflightSearches.clear();while(waitQueue.length){const w=waitQueue.shift();clearTimeout(w.timer);w.reject(Error('RESET'));}busy=false;}
 function acquireSearchSlot(timeoutMs=SEARCH_QUEUE_WAIT_MS){
  if(!busy){busy=true;return Promise.resolve(0);}
@@ -38,11 +41,14 @@ const recordIdentityReason=r=>{stats.identityReasons[r]=(stats.identityReasons[r
 const clip=(s,n=300)=>String(s??'').replace(/\s+/g,' ').trim().slice(0,n);
 const props=multiSearchSchema.inputSchema.properties;
 export function validateSearch(a){
+ if(LOCAL_SEARCH_MODE==='disabled')throw Error('LOCAL_SEARCH_DISABLED: Use external search MCP (keenable_search_web_pages / tinyfish_search) or set VIBE_LOCAL_SEARCH_MODE=fallback');
  if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!Object.hasOwn(props,k))||!Array.isArray(a.queries)||a.queries.length<1||a.queries.length>2||a.queries.some(q=>typeof q!=='string'||!q.trim()||q.length>300||/[\x00-\x1f]/.test(q)))throw Error('INVALID_SEARCH_OPTIONS');
+ if(a.fallbackReason!==undefined&&!FALLBACK_REASONS.includes(a.fallbackReason))throw Error('INVALID_FALLBACK_REASON');
+ if(LOCAL_SEARCH_MODE==='fallback'&&!a.fallbackReason)throw Error('LOCAL_SEARCH_FALLBACK_REQUIRED: research_multi_search is deprecated while external search MCPs (keenable_search_web_pages / tinyfish_search) are available. Use external search first, or retry with fallbackReason: '+FALLBACK_REASONS.join('|'));
  const engines=a.engines??['google','bing','brave'];
  if(!Array.isArray(engines)||engines.length<1||engines.length>4||new Set(engines).size!==engines.length||engines.some(x=>!props.engines.items.enum.includes(x)))throw Error('INVALID_SEARCH_ENGINES');
  for(const [k,lo,hi] of [['maxPerEngine',1,8],['maxChars',2000,24000]])if(a[k]!==undefined&&(!Number.isInteger(a[k])||a[k]<lo||a[k]>hi))throw Error('INVALID_SEARCH_BUDGET');
- return {queries:a.queries,engines,max:a.maxPerEngine??5,cap:a.maxChars??12000}
+ return {queries:a.queries,engines,max:a.maxPerEngine??5,cap:a.maxChars??12000,fallbackReason:a.fallbackReason??null}
 }
 export function braveBreadcrumbs(snapshot,max=8,query=''){
  const lines=String(snapshot??'').split('\n');const result=[],seen=new Set();

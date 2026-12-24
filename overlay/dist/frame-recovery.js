@@ -212,7 +212,8 @@ export class FrameRecovery{
        return reply(ERR+'Unknown/expired frame ref; refresh frame_snapshot on this tab',true);
      }
      if(ref.backend!=='extension')return null;
-     if(ref.tabId!==id||ref.url!==tab.url||Date.now()-ref.created>REF_TTL)return reply(ERR+'Unknown/expired frame ref; refresh snapshot',true);
+     const sameBase=(a,b)=>{try{const x=new URL(a),y=new URL(b);return x.origin===y.origin&&x.pathname===y.pathname;}catch{return a===b;}};
+     if(ref.tabId!==id||!sameBase(ref.url,tab.url)||Date.now()-ref.created>REF_TTL)return reply(ERR+'Unknown/expired frame ref; refresh snapshot',true);
      if(n==='frame_fill'&&(typeof args.value!=='string'||args.value.length>4096))return reply(ERR+'Fill value must be a string of at most 4096 characters',true);
      const res=await this.callNativeOp(bridge,{action:n==='frame_click'?'click':'fill',tabId:id,expectedUrl:tab.url,frameId:ref.frameId,...(ref.documentId?{documentId:ref.documentId}:{}),frameUrl:ref.frameUrl,ref:ref.control,...(n==='frame_fill'?{value:args.value}:{})},10000);
      if(!res)return null;

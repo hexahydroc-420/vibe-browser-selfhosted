@@ -362,7 +362,7 @@ export class VibeMcpServer {
      * Create a configured MCP server instance.
      */
     createProtocolServer() {
-        const frameRecovery = new FrameRecovery();
+        const frameRecovery = (this.sharedFrameRecovery ??= new FrameRecovery());
         const server = new Server({
             name: SERVER_NAME,
             version: SERVER_VERSION,
@@ -373,7 +373,7 @@ export class VibeMcpServer {
                 },
             },
         });
-        server.onclose = () => frameRecovery.close();
+        server.onclose = () => frameRecovery.prune();
         server.setRequestHandler(ListToolsRequestSchema, async () => {
             if (this.connection.getTools().length === 0) {
                 await this.awaitStartupToolsWithinBudget(STARTUP_TOOLS_LIST_BUDGET_MS);
