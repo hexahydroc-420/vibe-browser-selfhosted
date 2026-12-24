@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.env
+.env.*
+*.log
+*.jsonl
+*.bak
+*.token
+*.key
+*.pem
+wrangler.jsonc
+optional/cloudflare-oauth-gateway/dist/

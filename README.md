@@ -1,0 +1,122 @@
+# Vibe Browser Self-Hosted (Extended MCP Overlay)
+
+[日本語版 README はこちら (README_ja.md)](./README_ja.md)
+
+An unofficial, sanitized, **self-hosted PC-first** customization overlay for [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
+
+All core capabilities—multi-engine background search, lossless long-document HTTP reading, YouTube full-bundle extraction, OOPIF iframe inspection, batch tab extraction, media inspection, and resilient relay handling—run **directly on your own PC** without requiring any third-party cloud service. External remote MCP services (such as **Keenable**, **TinyFish**, or a **Cloudflare Zero Trust MCP Portal / OAuth Gateway**) are strictly **optional plug-in add-ons**.
+
+---
+
+## Key Enhancements Over Upstream `@vibebrowser/mcp`
+
+- **Self-Hosted PC Core (Zero Cloud Dependencies)**:
+  - `research_efficient_read`: DNS-pinned anonymous HTTP reader for 1–12 URLs with BM25 excerpts, `offset` + `matchMode` (`excerpt` | `section` | `slice`) lossless long-document reading, and YouTube bundles.
+  - `research_multi_search`: Owned background-tab search across up to 4 engines (`google`, `bing`, `brave`, `startpage`, `yahoo`) with FIFO queueing, identical-query coalescing, and 60s clean-result caching.
+  - `web_fetch` & YouTube InnerTube bundle: Article-first plain-text extraction plus single-call YouTube metadata, chapters, timestamped captions, and top comments (no browser tab required).
+  - `research_extract_batch`: Multi-mode extraction (`modes[]`: `article`, `links`, `images`, `tables`, `headings`, `search`, `metadata`, `media`, `frames`, `text`) across up to 6 tabs in one call.
+  - `frame_*` & `frame_json_capture`: OOPIF iframe inspection and bounded read-only JSON capture.
+  - `research_media_inspect`: Public image/PDF/audio/video metadata, interval seeking, and optional OCR (configure `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH` via environment variables).
+  - **Tool Profiles (`full` / `core` / `research`)**: Filter exposed tools via `x-vibe-profile` header or `?profile=` query parameter.
+  - **Resilient Relay & Session Management**: Conservative reconnect/recovery, deterministic `tools/list` sorting, and tab scheduler lanes.
+
+---
+
+## Repository Layout
+
+```text
+vibe-browser-selfhosted/
+├── overlay/dist/                          # Sanitized custom/patched modules applied on top of @vibebrowser/mcp@0.3.6
+├── scripts/
+│   ├── install-overlay.ps1                # One-command Windows installer (installs upstream + applies overlay)
+│   ├── Start-LocalHttpMcp.ps1             # Local self-hosted Streamable HTTP MCP launcher (127.0.0.1:8788/mcp)
+│   ├── Select-VibeLocalSession.mjs        # Active browser relay session selector
+│   ├── Test-VibeRelayHealth.mjs           # Relay health check
+│   └── Test-VibeHttpHealth.mjs            # HTTP MCP health check
+├── optional/
+│   ├── remote-mcp-addons/
+│   │   ├── mcp_config.selfhosted.example.json    # Pure local PC MCP config
+│   │   ├── mcp_config.with-addons.example.json   # Optional Keenable + TinyFish add-on config
+│   │   └── vibe-browser-research-SKILL.md        # Agent routing skill template
+│   └── cloudflare-oauth-gateway/                 # Optional Cloudflare Workers OAuth 2.1 gateway template
+├── README.md
+├── README_ja.md
+└── LICENSE
+```
+
+---
+
+## Quickstart (Self-Hosted on Windows PC)
+
+### Prerequisites
+- **Node.js 20+**
+- **Chromium-based browser** (Microsoft Edge / Edge Beta / Chrome) with the Vibe Browser extension installed and connected to the local relay.
+- *(Optional for media/PDF/OCR tools)* `ffmpeg`, `ffprobe`, and `python` on `PATH` (or set `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH`).
+
+### 1. Install Upstream + Apply Overlay
+```powershell
+git clone https://github.com/hexahydroc-420/vibe-browser-selfhosted.git
+cd vibe-browser-selfhosted
+powershell -ExecutionPolicy Bypass -File .\scripts\install-overlay.ps1
+```
+By default this installs into `%LOCALAPPDATA%\vibe-browser-selfhosted`. Pass `-InstallDir "C:\Apps\vibebrowser-mcp"` to choose another folder.
+
+### 2. Start the Local Streamable HTTP MCP Server
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\Start-LocalHttpMcp.ps1
+```
+The MCP endpoint is now available locally at:
+```text
+http://127.0.0.1:8788/mcp
+```
+
+### 3. Connect Your MCP Client
+Copy `optional/remote-mcp-addons/mcp_config.selfhosted.example.json` into your MCP client configuration:
+```json
+{
+  "mcpServers": {
+    "vibe-browser": {
+      "url": "http://127.0.0.1:8788/mcp"
+    }
+  }
+}
+```
+
+### Environment Variables (Optional)
+All machine-specific paths are configurable via environment variables and default safely to `PATH` / OS temp directory:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VIBE_FFMPEG_PATH` | `ffmpeg` | Path to `ffmpeg` binary for audio/video inspection |
+| `VIBE_FFPROBE_PATH` | `ffprobe` | Path to `ffprobe` binary for media metadata |
+| `VIBE_PYTHON_PATH` | `python` | Path to Python binary for optional PDF/image codecs |
+| `VIBE_TRANSIENT_DIR` | `<os.tmpdir>/vibe-mcp-transient` | Transient workspace for media range/interval ops |
+| `VIBE_ARCHIVE_DIR` | `<os.tmpdir>/vibe-mhtml-archives` | Directory for local MHTML archive storage |
+| `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | Directory for public news evidence cache |
+| `VIBE_CLOUD_SSH_HOST` | *(disabled)* | Optional SSH host alias for remote HTTP offload |
+
+---
+
+## Optional Add-Ons (Not Required for Core Usage)
+
+### A. Faster Initial Search & JS-Fetch Offload (Keenable / TinyFish)
+If you want to accelerate initial public web search and avoid opening local browser tabs (or hitting search-engine CAPTCHAs), you can optionally add hosted remote MCP servers alongside your local Vibe Browser:
+
+- **Keenable (`https://api.keenable.ai/mcp`)**: ~0.5s/query, generous free tier (100,000 req/month authenticated, plus keyless public pool). Ideal for primary initial search (`search_web_pages`).
+- **TinyFish (`https://agent.tinyfish.ai/mcp`)**: Free Hobby tier includes `search` (500 req/hr) and `fetch_content` (1,000 URLs/day) for live search failover and cloud-rendered JS/SPA page fetching. If connecting via a gateway/portal, disable metered tools so paid wallet credits are never consumed unintentionally.
+
+See [`optional/remote-mcp-addons/mcp_config.with-addons.example.json`](./optional/remote-mcp-addons/mcp_config.with-addons.example.json) and [`optional/remote-mcp-addons/vibe-browser-research-SKILL.md`](./optional/remote-mcp-addons/vibe-browser-research-SKILL.md).
+
+### B. Remote Access via Cloudflare Tunnel & OAuth Gateway
+To access your self-hosted PC from remote/mobile clients:
+1. Expose `http://127.0.0.1:8788` through a private **Cloudflare Tunnel** protected by **Cloudflare Access**.
+2. Optionally deploy [`optional/cloudflare-oauth-gateway/`](./optional/cloudflare-oauth-gateway/) (copy `wrangler.jsonc.example` to `wrangler.jsonc`, replace placeholder domains/KV ID, and set `UPSTREAM_CLIENT_ID`, `UPSTREAM_CLIENT_SECRET`, `AUTH_APP_AUD` via `wrangler secret put`).
+3. If using a Cloudflare Zero Trust MCP Portal, consider setting `access_token_lifetime` to `24h` and `session_duration` to `730h` to avoid frequent OAuth re-authentication prompts.
+
+---
+
+## Privacy & Sanitization
+This public release contains **no personal credentials, API keys, private domains, account IDs, browser profiles, or session data**. All hostnames, paths, and identifiers have been replaced with portable defaults or placeholders.
+
+## License
+Apache-2.0 (see [`LICENSE`](./LICENSE)).
