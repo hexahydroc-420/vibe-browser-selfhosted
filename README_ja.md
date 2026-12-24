@@ -103,8 +103,9 @@ http://127.0.0.1:8788/mcp
 ### A. 初動検索の高速化・JS 取得分散（Keenable / TinyFish）
 ローカルブラウザのタブ負荷や検索エンジンの CAPTCHA を減らし、初動検索を高速化したい場合は、無料枠の大きい外部リモート MCP を任意で併用できます。
 
-- **Keenable (`https://api.keenable.ai/mcp`)**: 約 0.5 秒/クエリ。無料枠が豊富（認証時 100,000 req/月、キーなし公開プールもあり）。通常の初動検索（`search_web_pages`）に最適。
-- **TinyFish (`https://agent.tinyfish.ai/mcp`)**: 無料 Hobby 枠で `search`（500 req/時）と `fetch_content`（1,000 URL/日）を利用可能。Keenable の分散・フェイルオーバーや、JS/SPA ページのクラウド取得オフロードに有効。ポータル経由で公開する場合は有料ツール（Web Automation / Browser 等）を無効化しておくと安全です。
+- **Keenable (`https://api.keenable.ai/mcp`)**: 約 0.5 秒/クエリ。月 \$400（100,000 検索またはページ取得/月）の無料枠があり、`search.extra_result` は \$0 のため `max_results: 10〜20` でも消費は1回分。`search_web_pages` に加え、`fetch_page_content`（最大20 URL一括＋追加課金なしのサーバー側 `prompt` 要点抽出）も同一無料枠で活用可能。
+- **TinyFish (`https://agent.tinyfish.ai/mcp`)**: 無料 Hobby 枠で `search`（500回/時・日12,000回、`location`/`language`/`recency_minutes` 対応）と `fetch_content`（日1,000 URL・最大10 URL一括・レジデンシャル IP＋アンチボット＋`include_selectors`/`ttl`）を利用可能。自宅 PC 不在時の非常用クラウド予備経路としてのみ `run_web_automation`（約\$0.016/ステップ・完了時自動終了）を残し、他の有料ツールは無効化しておく運用が安全。
+- 外部検索 MCP 併用時は `Start-LocalHttpMcp.ps1 -LocalSearchMode fallback`（`VIBE_LOCAL_SEARCH_MODE=fallback`）で起動すると、`research_multi_search` に `fallbackReason` 指定を要求するフォールバック専用モードへ切り替えられます。
 
 設定例は [`optional/remote-mcp-addons/mcp_config.with-addons.example.json`](./optional/remote-mcp-addons/mcp_config.with-addons.example.json) および [`optional/remote-mcp-addons/vibe-browser-research-SKILL.md`](./optional/remote-mcp-addons/vibe-browser-research-SKILL.md) を参照してください。
 
