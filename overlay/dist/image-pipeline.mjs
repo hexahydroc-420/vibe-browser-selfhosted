@@ -111,16 +111,19 @@ export async function runImageCapture(name,plan,bridge,tool){
     await guard();const origin=await state();if(!same(origin.slice(0,7),initial)||origin[6]!=='hidden'||origin[8]!=='complete'||!Number.isFinite(origin[9])||!Number.isFinite(origin[10])||a.width>iw||a.height>ih||a.x+a.width>origin[9]+1||a.y+a.height>origin[10]+1)throw Error('Region is not safely scrollable');
     const move=async(expected,x,y)=>evaluate('()=>{if(JSON.stringify('+stateCode+')!==JSON.stringify('+JSON.stringify(expected)+'))return null;window.scrollTo({left:'+JSON.stringify(x)+',top:'+JSON.stringify(y)+',behavior:"instant"});return '+stateCode+';}');
     const targetX=Math.max(0,Math.min(a.x-Math.min(16,Math.max(0,iw-a.width)),origin[9]-iw)),targetY=Math.max(0,Math.min(a.y-Math.min(16,Math.max(0,ih-a.height)),origin[10]-ih));
-    let moved=null,restored=false,result;try{
+    let moved=null,restored=false,result,captureErr=null;try{
      moved=await move(origin,targetX,targetY);
      if(!moved||!same(identity(moved),identity(origin))||!inside(moved))throw Error('Region reveal failed or document changed');
      if(!same(moved,await state()))throw Error('Region changed after reveal');
      result=await runImageCapture(name,{...plan,requireViewport:true,args:{...a,scrollRegion:false}},bridge,tool);
      if(!same(moved,await state()))throw Error('Region changed during capture');
+    }catch(e){
+     captureErr=e;
     }finally{
-     if(moved&&same(identity(moved),identity(origin))){await guard();if(same(moved,await state())){const end=await move(moved,origin[2],origin[3]);restored=same(end,origin)&&same(await state(),origin);}}
-     if(!restored)throw Error('Region scroll restoration not verified; no image returned');
+     if(moved&&same(identity(moved),identity(origin))){try{await guard();if(same(moved,await state())){const end=await move(moved,origin[2],origin[3]);restored=same(end,origin)&&same(await state(),origin);}}catch{}}
     }
+    if(moved&&!restored)throw Error('Region scroll restoration not verified; no image returned');
+    if(captureErr)throw captureErr;
     if(result?.isError)return result;
     return {...result,content:[...result.content,{type:'text',text:JSON.stringify({scrollRegion:{temporary:true,restored:true,original:[ix,iy],capture:[moved[2],moved[3]],documentIdentityVerified:true}})}]};
    }

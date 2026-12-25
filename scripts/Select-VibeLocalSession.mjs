@@ -1,5 +1,7 @@
 import fs from 'node:fs';
-const prefPath = 'C:/Apps/vibe-cloudflare/preferred-local-session.txt';
+import os from 'node:os';
+import path from 'node:path';
+const prefPath = process.env.VIBE_SESSION_PREF_FILE || path.join(os.homedir(), '.config', 'vibe-browser', 'preferred-local-session.txt');
 const ws = new WebSocket('ws://127.0.0.1:19888');
 let sessions = [];
 const pageCounts = new Map();
@@ -16,7 +18,10 @@ function finish(ok) {
   try { ws.close(); } catch {}
   if (!ok || !selected || (pageCounts.get(selected.sessionId) ?? 0) <= 0) process.exitCode = 2;
   else {
-    if ((pageCounts.get(selected.sessionId) ?? 0) > 0) fs.writeFileSync(prefPath, selected.sessionId, {encoding: 'utf8', mode: 0o600});
+    if ((pageCounts.get(selected.sessionId) ?? 0) > 0) {
+      fs.mkdirSync(path.dirname(prefPath), { recursive: true });
+      fs.writeFileSync(prefPath, selected.sessionId, {encoding: 'utf8', mode: 0o600});
+    }
     process.stdout.write(selected.sessionId + '\n');
   }
 }

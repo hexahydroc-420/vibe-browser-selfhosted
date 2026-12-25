@@ -1,7 +1,7 @@
 import {validateSequence} from './action-sequence-policy.js';
 // Explicit remote contract; never advertise a capability not accepted by the gateway.
-export const POLICY_REV='2026-12-22-ocr-longread-r26';
-const allowed=new Set(['navigate_page','list_pages','new_page','switch_to_page','close_page','click','fill','fill_form','type_text','scroll_page','wait_for','wait_for_url','wait_for_network_idle','wait_for_condition','web_fetch','list_network_requests','get_network_request','press_key','hover','drag','resize_page','list_console_messages','take_screenshot','take_snapshot','frame_snapshot','frame_search','frame_wait','frame_click','frame_fill','frame_disconnect','frame_json_capture','frame_json_search','get_yt_captions','media_control','research_article','research_links','research_images','research_tables','research_headings','research_search','research_metadata','research_media','research_frames','research_text','research_extract_batch','research_status','research_capture','research_batch_fetch','research_efficient_read','research_action_sequence','research_media_inspect','research_multi_search','dexter_visual','research_batch_snapshot','research_paginate','research_controls','research_control','research_structured','research_diff','research_pdf','research_connection','research_mcp_status','virtual_input','virtual_audio']);
+export const POLICY_REV='2026-12-26-quality-r30';
+const allowed=new Set(['navigate_page','list_pages','new_page','switch_to_page','close_page','click','fill','fill_form','type_text','scroll_page','wait_for','wait_for_url','wait_for_network_idle','wait_for_condition','web_fetch','list_network_requests','get_network_request','press_key','hover','drag','resize_page','list_console_messages','take_screenshot','take_snapshot','frame_snapshot','frame_search','frame_wait','frame_click','frame_fill','frame_disconnect','frame_json_capture','frame_json_search','get_yt_captions','media_control','research_article','research_links','research_images','research_tables','research_headings','research_search','research_metadata','research_media','research_frames','research_text','research_extract_batch','research_status','research_capture','research_batch_fetch','research_efficient_read','research_action_sequence','research_media_inspect','research_multi_search','dexter_visual','research_batch_snapshot','research_paginate','research_controls','research_control','research_structured','research_diff','research_pdf','research_connection','research_mcp_status','research_budget_status','research_archive_lookup','research_archive_read','research_archive_diff','research_archive_local','virtual_input','virtual_audio']);
 const nttPublic=new Set(['ntt_check','ntt_check_batch','ntt_check_urls','ntt_check_tabs','ntt_resolve_postal','ntt_resolve_address','ntt_property_fetch']);
 const nttPrivate=new Set(['ntt_job','ntt_job_status','ntt_job_list','ntt_recent','ntt_performance','ntt_worker_status']);
 const hasNttScope=scopes=>Array.isArray(scopes)&&scopes.includes('ntt:research');
@@ -18,11 +18,11 @@ function efficientPublicUrl(raw){
  try{if(typeof raw!=='string'||raw.length>4096)return false;const u=new URL(raw),h=u.hostname.toLowerCase().replace(/\.$/,'');return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&!u.port&&h.includes('.')&&!/^[\d.]+$|:|^\[/.test(h)&&!/(?:^|\.)(?:localhost|local|internal|home|lan|test|invalid|onion|arpa)$/.test(h)&&![...u.searchParams.keys()].some(k=>/token|secret|password|passwd|session|credential|auth|signature|api.?key|^code$|^state$/i.test(k));}catch{return false;}
 }
 function validEfficient(a){
- if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['entries','maxChars','totalChars','timeoutMs','focus','bypassCache','outputMode'].includes(k)))return false;
+ if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['entries','maxChars','totalChars','timeoutMs','focus','bypassCache','archiveFallback','outputMode'].includes(k)))return false;
  if(!Array.isArray(a.entries)||a.entries.length<1||a.entries.length>12)return false;
  if(a.entries.some(e=>!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).some(k=>!['url','anchor','anchors','question','knownHash','offset','matchMode'].includes(k))||!efficientPublicUrl(e.url)||(e.anchor!==undefined&&(typeof e.anchor!=='string'||!e.anchor.trim()||e.anchor.length>200))||(e.anchors!==undefined&&(!Array.isArray(e.anchors)||e.anchors.length<1||e.anchors.length>6||e.anchors.some(x=>typeof x!=='string'||!x.trim()||x.length>200)))||(e.question!==undefined&&(typeof e.question!=='string'||!e.question.trim()||e.question.length>500))||(e.knownHash!==undefined&&(typeof e.knownHash!=='string'||!/^[0-9a-f]{64}$/.test(e.knownHash)))||(e.offset!==undefined&&(!Number.isInteger(e.offset)||e.offset<0||e.offset>500000))||(e.matchMode!==undefined&&!['excerpt','section','slice'].includes(e.matchMode))))return false;
  for(const [k,l,h] of [['maxChars',256,24000],['totalChars',1024,48000],['timeoutMs',1000,45000]])if(a[k]!==undefined&&(!Number.isInteger(a[k])||a[k]<l||a[k]>h))return false;
- return ['focus','bypassCache'].every(k=>a[k]===undefined||typeof a[k]==='boolean')&&(a.outputMode===undefined||['full','compact'].includes(a.outputMode));
+ return ['focus','bypassCache','archiveFallback'].every(k=>a[k]===undefined||typeof a[k]==='boolean')&&(a.outputMode===undefined||['full','compact'].includes(a.outputMode));
 }
 function exact(a,keys){return !!a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).every(k=>keys.includes(k))}
 const ALLOWED_MEDIA_PARAMS=new Set(['name','format','fm','w','h','width','height','q','quality','fit','auto','dpr','crop','size']);
@@ -44,8 +44,9 @@ function validMedia(a){
  if(a.minSubtitleCoverage!==undefined&&(!Number.isFinite(a.minSubtitleCoverage)||a.minSubtitleCoverage<0||a.minSubtitleCoverage>1||a.mode!=='transcript'||a.startSeconds===undefined||!(a.subtitleUrl||a.subtitleCandidates||a.subtitlePageUrl)))return false;
  return true
 }
+const FALLBACK_REASONS=['external_unavailable','external_insufficient','serp_verification','regional_exact'];
 function validSearch(a){
- if(!exact(a,['queries','engines','maxPerEngine','maxChars'])||!Array.isArray(a.queries)||a.queries.length<1||a.queries.length>2||a.queries.some(q=>typeof q!=='string'||!q.trim()||q.length>300||/[\x00-\x1f]/.test(q)))return false;
+ if(!exact(a,['queries','engines','maxPerEngine','maxChars','fallbackReason'])||(a.fallbackReason!==undefined&&!FALLBACK_REASONS.includes(a.fallbackReason))||!Array.isArray(a.queries)||a.queries.length<1||a.queries.length>2||a.queries.some(q=>typeof q!=='string'||!q.trim()||q.length>300||/[\x00-\x1f]/.test(q)))return false;
  const e=a.engines??['google','bing','brave'];
  return Array.isArray(e)&&e.length>=1&&e.length<=4&&new Set(e).size===e.length&&e.every(x=>['google','bing','brave','startpage','yahoo'].includes(x))&&(a.maxPerEngine===undefined||bounded(a.maxPerEngine,1,8))&&(a.maxChars===undefined||bounded(a.maxChars,2000,24000))
 }
@@ -57,6 +58,54 @@ function validDexter(a){
  if(a.action==='locate')return (a.execute===undefined||a.execute===false)&&a.expectedText===undefined;
  return a.backend==='auto'&&a.execute===true&&typeof a.expectedText==='string'&&!!a.expectedText.trim()&&a.expectedText.length<=200
 }
+function validBudget(a){
+ if(!exact(a??{},['fresh','includeUsageLists']))return false;
+ return (a?.fresh===undefined||typeof a.fresh==='boolean')&&(a?.includeUsageLists===undefined||typeof a.includeUsageLists==='boolean');
+}
+function validArchiveLookup(a){
+ if(!exact(a,['url','target','providers','maxResults','dedupe','forceRefresh'])||!efficientPublicUrl(a.url))return false;
+ if(a.target!==undefined&&(typeof a.target!=='string'||a.target.length>32))return false;
+ if(a.providers!==undefined&&(typeof a.providers!=='string'||a.providers.length>100))return false;
+ if(a.maxResults!==undefined&&!bounded(a.maxResults,1,30))return false;
+ return ['dedupe','forceRefresh'].every(k=>a[k]===undefined||typeof a[k]==='boolean');
+}
+function validArchiveRead(a){
+ if(!exact(a,['url','archiveUrl','target','providers','query','maxChars','offset','matchMode','renderMode','forceRefresh']))return false;
+ if(!a.url&&!a.archiveUrl)return false;
+ if(a.url!==undefined&&!efficientPublicUrl(a.url))return false;
+ if(a.archiveUrl!==undefined&&!efficientPublicUrl(a.archiveUrl))return false;
+ if(a.target!==undefined&&(typeof a.target!=='string'||a.target.length>32))return false;
+ if(a.providers!==undefined&&(typeof a.providers!=='string'||a.providers.length>100))return false;
+ if(a.query!==undefined&&(typeof a.query!=='string'||a.query.length>500))return false;
+ if(a.maxChars!==undefined&&!bounded(a.maxChars,256,24000))return false;
+ if(a.offset!==undefined&&!bounded(a.offset,0,500000))return false;
+ if(a.matchMode!==undefined&&!['excerpt','section','slice'].includes(a.matchMode))return false;
+ if(a.renderMode!==undefined&&!['auto','http','browser'].includes(a.renderMode))return false;
+ return a.forceRefresh===undefined||typeof a.forceRefresh==='boolean';
+}
+function validArchiveDiff(a){
+ if(!exact(a,['url','before','after','providers','maxCharsPerVersion','maxDiffChars'])||!efficientPublicUrl(a.url))return false;
+ if(typeof a.before!=='string'||!a.before.trim()||a.before.length>32)return false;
+ if(a.after!==undefined&&(typeof a.after!=='string'||!a.after.trim()||a.after.length>32))return false;
+ if(a.providers!==undefined&&(typeof a.providers!=='string'||a.providers.length>100))return false;
+ if(a.maxCharsPerVersion!==undefined&&!bounded(a.maxCharsPerVersion,2000,80000))return false;
+ return a.maxDiffChars===undefined||bounded(a.maxDiffChars,1024,32000);
+}
+function validArchiveLocal(a){
+ // Remote OAuth clients may only use read-only local archive actions (no save_public / save_wayback / index_sync)
+ if(!exact(a,['action','archiveId','compareArchiveId','query','urlFilter','url','limit','maxChars','offset','matchMode','maxDiffChars']))return false;
+ if(!['list','search','read','diff'].includes(a.action))return false;
+ if(a.archiveId!==undefined&&(typeof a.archiveId!=='string'||a.archiveId.length>120))return false;
+ if(a.compareArchiveId!==undefined&&(typeof a.compareArchiveId!=='string'||a.compareArchiveId.length>120))return false;
+ if(a.query!==undefined&&(typeof a.query!=='string'||a.query.length>500))return false;
+ if(a.urlFilter!==undefined&&(typeof a.urlFilter!=='string'||a.urlFilter.length>300))return false;
+ if(a.url!==undefined&&!efficientPublicUrl(a.url))return false;
+ if(a.limit!==undefined&&!bounded(a.limit,1,50))return false;
+ if(a.maxChars!==undefined&&!bounded(a.maxChars,256,24000))return false;
+ if(a.offset!==undefined&&!bounded(a.offset,0,500000))return false;
+ if(a.matchMode!==undefined&&!['excerpt','section','slice'].includes(a.matchMode))return false;
+ return a.maxDiffChars===undefined||bounded(a.maxDiffChars,1024,32000);
+}
 export function rejectCall(msg,scopes=[]){
  if(msg?.method!=='tools/call')return false;
  const name=msg.params?.name;
@@ -64,6 +113,7 @@ export function rejectCall(msg,scopes=[]){
  const a=msg.params?.arguments;
  if(name==='research_action_sequence'){try{validateSequence(a);return false}catch{return true}}
  if(name==="research_efficient_read")return !validEfficient(a); if(name==="research_media_inspect")return !validMedia(a); if(name==="research_multi_search")return !validSearch(a); if(name==="dexter_visual")return !validDexter(a);
+ if(name==="research_budget_status")return !validBudget(a); if(name==="research_archive_lookup")return !validArchiveLookup(a); if(name==="research_archive_read")return !validArchiveRead(a); if(name==="research_archive_diff")return !validArchiveDiff(a); if(name==="research_archive_local")return !validArchiveLocal(a);
  if(nttPublic.has(name)||nttPrivate.has(name)){
   if(!a||typeof a!=='object'||Array.isArray(a))return true;
   if(name==='ntt_check_batch'&&(!Array.isArray(a.requests)||a.requests.length<1||a.requests.length>(hasNttScope(scopes)?100:8)))return true;
@@ -90,9 +140,14 @@ function project(o,scopes=[]){
      return {...t,inputSchema:{...t.inputSchema,properties:props}};
    }
    if(t.name==='dexter_visual'){
- const props={...t.inputSchema?.properties};delete props.localGuard;delete props.destination;
+ const props={...t.inputSchema?.properties};delete props.localGuard;delete props.destination;delete props.scrollToTarget;
  props.action={...props.action,enum:['status','locate','click']};props.backend={...props.backend,enum:['auto','native','webgpu'],default:'auto'};
  return {...t,description:'Owned background tab only. Explicit backend required for locate or click. Click requires auto backend, execute=true and literal expectedText. Strict visual and document guards; no drag, hover, warmup or unload.',inputSchema:{...t.inputSchema,properties:props,additionalProperties:false}}
+ }
+ if(t.name==='research_archive_local'){
+ const props={...t.inputSchema?.properties};delete props.urls;delete props.compression;delete props.level;
+ props.action={...props.action,enum:['list','search','read','diff']};
+ return {...t,description:'Read-only query, BM25 full-text search, read, and diff over locally archived MHTML snapshots (mutating save_public/save_wayback disabled remotely).',inputSchema:{...t.inputSchema,properties:props,additionalProperties:false},annotations:{...t.annotations,readOnlyHint:true}};
  }
  if(t.name!=='virtual_input'&&t.name!=='virtual_audio')return t;
    const props={...t.inputSchema?.properties};
