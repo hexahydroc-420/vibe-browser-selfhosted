@@ -23,10 +23,13 @@ jobs:
       - name: Overlay syntax, archive-diff invariants, and privacy sanitization checks
         run: node --test optional/quality-audit/test-overlay-invariants.mjs
 
-      - name: Remote relay liveness contract tests (PR #162)
+      - name: Remote relay liveness contract tests (PR #162 on @vibebrowser/mcp@0.3.6 overlay)
         run: |
-          npm install --no-save --no-package-lock ws@8.18.3
-          node optional/quality-audit/test-relay-liveness.mjs
+          mkdir -p /tmp/vibe-ci
+          npm install --prefix /tmp/vibe-ci --no-save --no-package-lock @vibebrowser/mcp@0.3.6
+          cp -r overlay/dist/. /tmp/vibe-ci/node_modules/@vibebrowser/mcp/dist/
+          VIBE_CONNECTION_MODULE=/tmp/vibe-ci/node_modules/@vibebrowser/mcp/dist/connection.js \
+            node optional/quality-audit/test-relay-liveness.mjs
 
       - name: OAuth Gateway policy, consent-redirect, and action-sequence unit tests
         working-directory: optional/cloudflare-oauth-gateway

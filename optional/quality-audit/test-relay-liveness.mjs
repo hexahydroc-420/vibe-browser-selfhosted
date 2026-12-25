@@ -17,7 +17,7 @@ const {
   UNKNOWN_SESSION_MESSAGE,
 } = await import(pathToFileURL(path.resolve(CONNECTION_PATH)).href);
 
-const require = createRequire(import.meta.url);
+const require = createRequire(pathToFileURL(path.resolve(CONNECTION_PATH)).href);
 const { WebSocketServer } = require('ws');
 
 const HOST = '127.0.0.1';
