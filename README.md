@@ -20,7 +20,7 @@ All core capabilities—multi-engine background search, lossless long-document H
   - `frame_*` & `frame_json_capture`: OOPIF iframe inspection and bounded read-only JSON capture.
   - `research_media_inspect`: Public image/PDF/audio/video metadata, interval seeking, and optional OCR (configure `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH` via environment variables).
   - **Tool Profiles (`full` / `core` / `research`)**: Filter exposed tools via `x-vibe-profile` header or `?profile=` query parameter.
-  - **Resilient Relay & Session Management**: Conservative reconnect/recovery, deterministic `tools/list` sorting, and tab scheduler lanes.
+  - **Resilient Relay & Session Management**: Conservative reconnect/recovery, deterministic `tools/list` sorting, tab scheduler lanes, and upstream PR #162 remote relay liveness contracts (`extension_reconnecting` 10s grace window, `unknown_session`/close `4004` decoding, structured `RelayRequestError.errorCode`, and 3s dispatcher-path `probeExtensionResponsive()` / `measureExtensionState()`).
 
 ---
 
