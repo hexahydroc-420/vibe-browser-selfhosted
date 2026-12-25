@@ -11,9 +11,11 @@
 ## 上流 `@vibebrowser/mcp` からの主な拡張点
 
 - **PC セルフホスト完結（外部クラウド不要）**:
-  - `research_efficient_read`: 1〜12 URL をタブ起動なしで匿名 HTTP 読込（DNS 固定・BM25 抜粋・`offset` + `matchMode` (`excerpt` | `section` | `slice`) による長文ロスレス読込・YouTube バンドル対応）。
+  - **ウェブアーカイブ機能群 (`research_archive_lookup`, `research_archive_read`, `research_archive_diff`, `research_archive_local`)**: Arquivo.pt（`textsearch`＋長期消滅ページ向け CDX `status:200` 救済）・Wayback Machine CDX・Common Crawl Index（サーキットブレーカー付き）・Megalodon・Ghostarchive を並列キャッシュ探索。マルチプロバイダ自動フェイルオーバー・リダイレクト遷移先毎の DNS SSRF 検証（`redirect: 'manual'`）・Common Crawl WARC バイトレンジ展開・BM25/`offset` ページネーション・Lv.2 実ブラウザ描画エスカレーション（CAPTCHA 時は自動突破せず安全停止）・O(n log n) Patience 差分比較（`after: "live"` 対応）・ローカル MHTML 省メモリ索引/全文検索/保存（`VIBE_ARCHIVE_DIR`、任意の Wayback SPN2 は `IA_ACCESS_KEY`/`IA_SECRET_KEY`）。
+  - `research_efficient_read`: 1〜12 URL をタブ起動なしで匿名 HTTP 読込（DNS 固定・BM25 抜粋・`offset` + `matchMode` (`excerpt` | `section` | `slice`) による長文ロスレス読込・`archiveFallback: true` リンク切れ自動救済・YouTube バンドル対応）。
   - `research_multi_search`: 最大4検索エンジン（`google`, `bing`, `brave`, `startpage`, `yahoo`）を専用バックグラウンドタブで検索。FIFO キュー・同一クエリ統合・60 秒キャッシュ付き。
-  - `web_fetch` / YouTube InnerTube 統合: 本文優先の高速抽出に加え、YouTube のメタ情報・チャプター・タイムスタンプ付き字幕・上位コメントをタブなしで 1 コール取得。
+  - `web_fetch` / YouTube InnerTube 統合: 本文優先の高速抽出（マルチ語 BM25 `extract` フォールバック・`archiveFallback: true` 自動アーカイブ救済・バイナリ流出ガード・RFC 9111 `304 Not Modified` CDN 画像再検証）に加え、YouTube のメタ情報・チャプター・タイムスタンプ付き字幕・上位コメントをタブなしで 1 コール取得。
+  - `research_budget_status`: 任意でローカル設定した Keenable / TinyFish API キーの無料枠残高を OAuth 再同意不要・読み取り専用（\$0・60 秒キャッシュ）で照会（キー本体や PII は非出力）。
   - `research_extract_batch`: 最大6タブに対し `modes[]`（`article`, `links`, `images`, `tables`, `headings`, `search`, `metadata`, `media`, `frames`, `text`）を 1 コールで一括抽出。
   - `frame_*` / `frame_json_capture`: OOPIF クロスオリジン iframe 検査および読み取り専用 JSON キャプチャ。
   - `research_media_inspect`: 公開画像・PDF・音声・動画のメタ情報・区間シーク・OCR（`ffmpeg` / `ffprobe` / `python` を環境変数または `PATH` で指定可能）。
@@ -30,6 +32,8 @@ vibe-browser-selfhosted/
 ├── scripts/
 │   ├── install-overlay.ps1                # Windows 向けワンコマンド導入スクリプト（上流導入＋オーバーレイ適用）
 │   ├── Start-LocalHttpMcp.ps1             # ローカル Streamable HTTP MCP 起動スクリプト（127.0.0.1:8788/mcp）
+│   ├── Check-VibeLocalHealth.mjs          # ローカル HTTP MCP・アーカイブ・予算機能疎通プローブ
+│   ├── Set-ResearchProviderKeys.ps1       # 任意：Keenable / TinyFish / IA SPN2 キーの NTFS ACL 保護保存
 │   ├── Select-VibeLocalSession.mjs        # アクティブなリレーセッション選択ヘルパー
 │   ├── Test-VibeRelayHealth.mjs           # リレー疎通確認スクリプト
 │   └── Test-VibeHttpHealth.mjs            # HTTP MCP 疎通確認スクリプト
@@ -38,7 +42,9 @@ vibe-browser-selfhosted/
 │   │   ├── mcp_config.selfhosted.example.json    # PC ローカル完結の MCP 設定例
 │   │   ├── mcp_config.with-addons.example.json   # Keenable / TinyFish を任意追加する設定例
 │   │   └── vibe-browser-research-SKILL.md        # エージェント向けルーティングスキル雛形
-│   └── cloudflare-oauth-gateway/                 # 任意：Cloudflare Workers OAuth 2.1 ゲートウェイ雛形
+│   ├── cloudflare-oauth-gateway/                 # 任意：Cloudflare Workers OAuth 2.1 ゲートウェイ雛形（r30・単体テスト 23 件同梱）
+│   └── quality-audit/                            # 構文・差分不変条件・プライバシー検査テスト＆Opengrep ルール集
+├── .github/workflows/ci.yml                      # GitHub Actions CI（構文・Gateway テスト・個人情報混入防止ゲート）
 ├── README.md
 ├── README_ja.md
 └── LICENSE
@@ -94,7 +100,16 @@ http://127.0.0.1:8788/mcp
 | `VIBE_ARCHIVE_DIR` | `<os.tmpdir>/vibe-mhtml-archives` | ローカル MHTML アーカイブ保存先 |
 | `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | 公開ニュース取得キャッシュ保存先 |
 | `VIBE_LOCAL_SEARCH_MODE` | `enabled` | ローカル検索（`research_multi_search`）の制御モード：`enabled`（セルフホスト単体既定）、`fallback`（外部検索 MCP 併用時に `fallbackReason` 指定を要求）、`disabled`（無効化）。`Start-LocalHttpMcp.ps1 -LocalSearchMode fallback` でも指定可 |
+| `VIBE_RESEARCH_SECRETS_FILE` | `~/.config/vibe-browser/research-providers.json` | 任意の Keenable / TinyFish / IA SPN2 キー JSON パス（環境変数 `KEENABLE_API_KEY`・`TINYFISH_API_KEY`・`IA_ACCESS_KEY`・`IA_SECRET_KEY` でも指定可） |
 | `VIBE_CLOUD_SSH_HOST` | *（無効）* | 任意の外部 SSH オフロード先ホスト名 |
+
+### 動作・品質検証テスト
+外部依存なしでローカル検証（および GitHub Actions CI）を実行できます。
+```powershell
+node --test .\optional\quality-audit\test-overlay-invariants.mjs
+node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
+node .\scripts\Check-VibeLocalHealth.mjs
+```
 
 ---
 

@@ -6,10 +6,11 @@ import {publicCache} from './public-revalidation.mjs';
 import {publicUrl,publicResearch} from './research-public.bundle.mjs';
 import {youtubeVideoId,fetchYouTubePublic} from './youtube-comments.mjs';
 import {refreshAdaptive,observeRead,adaptiveStatus} from './adaptive-concurrency.mjs';
+import {tryArchiveFallback} from './web-archive-server.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase();
 const match=(s,a)=>norm(s).includes(norm(a));
-const props={entries:{type:'array',minItems:1,maxItems:12,items:{type:'object',additionalProperties:false,required:['url'],properties:{url:{type:'string',maxLength:4096},anchor:{type:'string',minLength:1,maxLength:200},anchors:{type:'array',minItems:1,maxItems:6,items:{type:'string',minLength:1,maxLength:200}},question:{type:'string',minLength:1,maxLength:500,description:'Local lexical evidence prioritization; never sent to a cloud executor.'},knownHash:{type:'string',pattern:'^[0-9a-f]{64}$'},offset:{type:'integer',minimum:0,maximum:500000,description:'Char offset for verbatim pagination of long docs (pass nextOffset from prior response).'},matchMode:{type:'string',enum:['excerpt','section','slice'],description:'excerpt=BM25 snippets (default), section=contiguous block around first anchor/query match filling maxChars, slice=verbatim chunk starting at offset.'}}}},maxChars:{type:'integer',minimum:256,maximum:24000,default:3000},totalChars:{type:'integer',minimum:1024,maximum:48000,default:12000},timeoutMs:{type:'integer',minimum:1000,maximum:45000,default:25000},focus:{type:'boolean',default:true},bypassCache:{type:'boolean',default:false},outputMode:{type:'string',enum:['full','compact'],default:'full',description:'Compact omits repeated internal timing and token-estimate diagnostics while preserving source text, checks, source URLs, hashes, missing facts and all provenance. Full is the legacy response.'}};
+const props={entries:{type:'array',minItems:1,maxItems:12,items:{type:'object',additionalProperties:false,required:['url'],properties:{url:{type:'string',maxLength:4096},anchor:{type:'string',minLength:1,maxLength:200},anchors:{type:'array',minItems:1,maxItems:6,items:{type:'string',minLength:1,maxLength:200}},question:{type:'string',minLength:1,maxLength:500,description:'Local lexical evidence prioritization; never sent to a cloud executor.'},knownHash:{type:'string',pattern:'^[0-9a-f]{64}$'},offset:{type:'integer',minimum:0,maximum:500000,description:'Char offset for verbatim pagination of long docs (pass nextOffset from prior response).'},matchMode:{type:'string',enum:['excerpt','section','slice'],description:'excerpt=BM25 snippets (default), section=contiguous block around first anchor/query match filling maxChars, slice=verbatim chunk starting at offset.'}}}},maxChars:{type:'integer',minimum:256,maximum:24000,default:3000},totalChars:{type:'integer',minimum:1024,maximum:48000,default:12000},timeoutMs:{type:'integer',minimum:1000,maximum:45000,default:25000},focus:{type:'boolean',default:true},bypassCache:{type:'boolean',default:false},archiveFallback:{type:'boolean',default:false,description:'When true, automatically recover dead/404/410/unreachable public URLs from public web archives (Arquivo.pt / Wayback).'},outputMode:{type:'string',enum:['full','compact'],default:'full',description:'Compact omits repeated internal timing and token-estimate diagnostics while preserving source text, checks, source URLs, hashes, missing facts and all provenance. Full is the legacy response.'}};
 export const efficientSchema={name:'research_efficient_read',description:'Read 1-12 explicit public URLs anonymously in one call (HTML text, bounded PDF text, image/audio/video MIME metadata, and YouTube watch/youtu.be full bundle: metadata, description, chapters, storyboard URL, timestamped captions/transcript and top comments — no tab needed). Supports offset & matchMode (excerpt|section|slice) to read/paginate long docs losslessly, plus anchorPositions when truncated. Deduplicates, caches, checks literal anchors. No login/rendered browsing.',inputSchema:{type:'object',additionalProperties:false,required:['entries'],properties:props}};
 export function validateEfficient(a){
  if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!Object.hasOwn(props,k)))throw Error('Invalid options');
@@ -24,7 +25,7 @@ export function validateEfficient(a){
   if(e.matchMode!==undefined&&!['excerpt','section','slice'].includes(e.matchMode))throw Error('Invalid matchMode');
  }
  for(const k of ['maxChars','totalChars','timeoutMs'])if(a[k]!==undefined&&(!Number.isInteger(a[k])||a[k]<props[k].minimum||a[k]>props[k].maximum))throw Error('Invalid '+k);
- for(const k of ['focus','bypassCache'])if(a[k]!==undefined&&typeof a[k]!=='boolean')throw Error('Invalid '+k);
+ for(const k of ['focus','bypassCache','archiveFallback'])if(a[k]!==undefined&&typeof a[k]!=='boolean')throw Error('Invalid '+k);
  if(a.outputMode!==undefined&&!['full','compact'].includes(a.outputMode))throw Error('Invalid outputMode');
  return a;
 }
@@ -177,6 +178,10 @@ export async function efficientRead(a,deps={}){
    p={ok:true,requested_url:j.url,final_url:r.url,title:r.video.title,language:r.captionLanguage??undefined,published:r.video.publishedText??undefined,method:'youtube_public_bundle',text:r.efficientText,youtube:{videoId:r.video.id,channel:r.video.author,durationSeconds:r.video.durationSeconds,views:r.video.views,captionStatus:r.captionStatus,captionLanguage:r.captionLanguage,captionKind:r.captionKind,captionTracks:r.captionTracks,transcriptSegments:r.transcriptSegments,commentStatus:r.commentStatus,commentCount:r.commentCount,storyboardUrl:r.storyboardUrl,chaptersCount:r.chapters.length}};
   }else{
    p=await shared(j.url,hints,Math.min(15000,left),a.bypassCache===true,get);
+   if(a.archiveFallback===true&&!p?.ok&&!deps.get&&left>2000){
+    const ar=await tryArchiveFallback(j.url,{providers:'fast',maxChars:Math.min(24000,(a.maxChars??3000)*2),query:questionOf(j)||undefined});
+    if(ar){p={ok:true,requested_url:j.url,final_url:ar.capture.replayUrl,title:ar.title||'',method:'web_archive_fallback',text:ar.text,archivedFallback:{used:true,provider:ar.capture.provider,timestamp:ar.capture.isoDate||ar.capture.timestamp,replayUrl:ar.capture.replayUrl,originalError:p?.errorCode??'READ_FAILED',originalStatus:p?.status??null}};}
+   }
   }
  }catch(e){p={ok:false,errorCode:youtubeVideoId(j.url)?String(e?.message??'YOUTUBE_READ_FAILED').slice(0,80):'READ_FAILED'}}
  const ms=Math.round(performance.now()-t);if(!deps.get)observeRead(ms,p?.ok===true);out[i]={j,anchors,p,ms};
@@ -225,6 +230,9 @@ export async function efficientRead(a,deps={}){
  // nominal allocations, is available for a bounded second evidence pass.
  const drafts=adaptive?out.map(({j,anchors,p},idx)=>{
   const x=prepared[idx];if(!p.ok||x.known)return null;
+  const reqOff=Math.max(...j.entries.map(e=>e.offset??0),0);
+  const reqM=j.entries.find(e=>e.matchMode)?.matchMode??(reqOff>0?'slice':'excerpt');
+  if(reqM!=='excerpt')return null;
   const detailed=x.question||j.entries.some(e=>e.anchors);
   if(!detailed)return {text:snippet(x.source,anchors,budgets[idx],true)};
   return evidenceExcerpt(x.source,anchors,x.question,budgets[idx]);
@@ -275,7 +283,7 @@ export async function efficientRead(a,deps={}){
   }
   const anchorPositions=!known&&text.length<source.length&&anchors.length?findAnchorPositions(source,anchors):null;
   const normalizedExcerpt=norm(text);for(const c of checks){if(!known&&c.matched&&!nt.includes(norm(c.anchor))&&!normalizedExcerpt.includes(norm(c.anchor)))c.inExcerpt=false;}remaining-=text.length;stats.sourceChars+=source.length;stats.returnedChars+=text.length;if(known)stats.unchanged++;if(useWide)stats.wideFallback++;
-  rows.push({...base,ok:true,quality:p.quality==='metadata_only'?'metadata_only':p.method==='pdf_ocr'?'ocr_sampled':checks.length?(checks.every(x=>x.matched)?'anchor_matched':'anchor_missing'):'text_unverified',title,language:p.language??undefined,published:p.published??undefined,extraction:['pdf_text','pdf_ocr','youtube_public_bundle'].includes(p.method)?p.method:p.method==='media_metadata'?'media_metadata':useWide?'same_html_wide':'article',...(p.youtube?{youtube:p.youtube}:{}),...(p.media?{media:p.media}:{}),...(p.pages?{pages:p.pages}:{}),...(p.warnings?.length?{warnings:p.warnings}:{}),...(p.mediaHints?.length?{mediaHints:p.mediaHints}:{}),checks,hash,...(evidence&&reqMode==='excerpt'?{evidence:evidence.coverage}:{}),...(known?{unchanged:true}:{}),sourceChars:source.length,...(sliceMeta?sliceMeta:{}),...(anchorPositions?{anchorPositions}:{}),...(!known&&text.length<source.length?{truncated:true}:{}),...(text?{text}:{})});
+  rows.push({...base,ok:true,quality:p.quality==='metadata_only'?'metadata_only':p.method==='pdf_ocr'?'ocr_sampled':checks.length?(checks.every(x=>x.matched)?'anchor_matched':'anchor_missing'):'text_unverified',title,language:p.language??undefined,published:p.published??undefined,extraction:['pdf_text','pdf_ocr','youtube_public_bundle','web_archive_fallback'].includes(p.method)?p.method:p.method==='media_metadata'?'media_metadata':useWide?'same_html_wide':'article',...(p.archivedFallback?{archivedFallback:p.archivedFallback}:{}),...(p.youtube?{youtube:p.youtube}:{}),...(p.media?{media:p.media}:{}),...(p.pages?{pages:p.pages}:{}),...(p.warnings?.length?{warnings:p.warnings}:{}),...(p.mediaHints?.length?{mediaHints:p.mediaHints}:{}),checks,hash,...(evidence&&reqMode==='excerpt'?{evidence:evidence.coverage}:{}),...(known?{unchanged:true}:{}),sourceChars:source.length,...(sliceMeta?sliceMeta:{}),...(anchorPositions?{anchorPositions}:{}),...(!known&&text.length<source.length?{truncated:true}:{}),...(text?{text}:{})});
  }
  // At most two reads per source, three in a multi-source operation. Keep
  // every request anonymous, pinned, source-declared and inside the total budget.

@@ -6,6 +6,7 @@ import { captureJson, extractRows, validateCapture, searchRows, matchesOperation
 
 const DEFAULT_PROFILE=path.join(process.env.LOCALAPPDATA||'', 'Microsoft','Edge Beta','User Data');
 const norm=s=>String(s||'').toLowerCase().replace(/-/g,'_');
+const sameBase=(a,b)=>{try{const x=new URL(a),y=new URL(b);return x.origin===y.origin&&x.pathname===y.pathname;}catch{return a===b;}};
 const textOf=r=>r?.content?.filter(x=>x.type==='text').map(x=>x.text).join('\n')||'';
 const reply=(text,isError=false)=>({content:[{type:'text',text}],isError});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -212,7 +213,6 @@ export class FrameRecovery{
        return reply(ERR+'Unknown/expired frame ref; refresh frame_snapshot on this tab',true);
      }
      if(ref.backend!=='extension')return null;
-     const sameBase=(a,b)=>{try{const x=new URL(a),y=new URL(b);return x.origin===y.origin&&x.pathname===y.pathname;}catch{return a===b;}};
      if(ref.tabId!==id||!sameBase(ref.url,tab.url)||Date.now()-ref.created>REF_TTL)return reply(ERR+'Unknown/expired frame ref; refresh snapshot',true);
      if(n==='frame_fill'&&(typeof args.value!=='string'||args.value.length>4096))return reply(ERR+'Fill value must be a string of at most 4096 characters',true);
      const res=await this.callNativeOp(bridge,{action:n==='frame_click'?'click':'fill',tabId:id,expectedUrl:tab.url,frameId:ref.frameId,...(ref.documentId?{documentId:ref.documentId}:{}),frameUrl:ref.frameUrl,ref:ref.control,...(n==='frame_fill'?{value:args.value}:{})},10000);
@@ -291,7 +291,7 @@ export class FrameRecovery{
      const tab=tabInfo(textOf(await bridge.callTool(list.name,{},5000)),id);if(!tab)throw Error('Tab is not a current authorized HTTP(S) Vibe tab');
      if(n==='frame_json_search'){
        const entry=this.cache.get(id);
-       if(!entry||entry.url!==tab.url||Date.now()-entry.created>120000)throw Error('No recent capture for this unchanged tab; call frame_json_capture first');
+       if(!entry||!sameBase(entry.url,tab.url)||Date.now()-entry.created>120000)throw Error('No recent capture for this unchanged tab; call frame_json_capture first');
        return reply(JSON.stringify(searchRows(entry,args),null,2));
      }
      if(n==='frame_json_capture')validateCapture(args.path,args.operation);
