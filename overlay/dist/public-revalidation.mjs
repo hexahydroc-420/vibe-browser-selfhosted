@@ -1,5 +1,14 @@
 // Anonymous public HTML only. Never serve a cached body without a fresh 304.
-const ALLOWED_VARY=new Set(['accept','accept-encoding','user-agent']);
+const ALLOWED_VARY=new Set(['accept','accept-encoding','user-agent','origin']);
+const SAFE_MEDIA_CACHE_PARAMS=new Set(['name','format','fm','w','h','width','height','q','quality','fit','auto','dpr','crop','size']);
+function cacheableMediaSearch(u){
+ if(!u.search)return true;
+ const es=[...u.searchParams.entries()];
+ if(!es.length||es.length>4)return false;
+ const seen=new Set();
+ for(const [k,v] of es){const lk=k.toLowerCase();if(!SAFE_MEDIA_CACHE_PARAMS.has(lk)||seen.has(lk)||!/^[a-z0-9_.,:-]{1,32}$/i.test(v))return false;seen.add(lk);}
+ return true;
+}
 const header=(h,k)=>typeof h?.[k]==='string'?h[k].trim():'';
 function allowed(h,media=false){
  if(['cache-control','vary','content-type','etag','last-modified'].some(k=>h[k]!==undefined&&typeof h[k]!=='string'))return false; const cc=header(h,'cache-control');
@@ -26,13 +35,15 @@ export class RevalidationCache{
  close(){clearTimeout(this.expiry);this.expiry=null;this.entries.clear();this.bytes=0;}
  prune(now=Date.now()){for(const [k,e] of this.entries)if(now-e.time>=this.ttlMs){this.remove(k);this.evicted++;}}
  status(){this.prune();return {entries:this.entries.size,bytes:this.bytes,maxEntries:this.maxEntries,maxBytes:this.maxBytes,ttlMs:this.ttlMs,requests:this.requests,conditional:this.conditional,notModified:this.notModified,savedWireEstimate:this.savedWireEstimate,misses:this.misses,evicted:this.evicted,invalid304:this.invalid304,bypasses:this.bypasses};}
- store(k,r){this.remove(k);if(r.status!==200||!allowed(r.headers,this.media)||!validators(r.headers)||this.media&&!/^"[^"]+"$/.test(header(r.headers,'etag'))||!Buffer.isBuffer(r.bytes)||!r.bytes.length||r.bytes.length>this.maxBytes)return;
+ store(k,r){this.remove(k);const isImg=/^image\//i.test(header(r.headers,'content-type'));if(r.status!==200||!allowed(r.headers,this.media)||!validators(r.headers)||this.media&&!isImg&&!/^"[^"]+"$/.test(header(r.headers,'etag'))||!Buffer.isBuffer(r.bytes)||!r.bytes.length||r.bytes.length>this.maxBytes)return;
  while(this.entries.size&&(this.entries.size>=this.maxEntries||this.bytes+r.bytes.length>this.maxBytes)){this.remove(this.entries.keys().next().value);this.evicted++;}
  this.entries.set(k,{headers:safeHeaders(r.headers),bytes:Buffer.from(r.bytes),wire:r.wireBytes??r.bytes.length,time:Date.now()});this.bytes+=r.bytes.length;this.schedule();}
  async run(url,deadline,transport,{bypass=false}={}){
   this.requests++;this.prune();const keyUrl=new URL(url);keyUrl.hash='';const k=keyUrl.href;
-  // Avoid persisting URL query variants and non-HTTPS documents.
-  if(bypass||new URL(k).search||!k.startsWith('https:')){this.bypasses++;if(bypass){this.remove(k);return transport(url,deadline,{'Cache-Control':'no-cache'});}return transport(url,deadline,{});}
+  // Avoid persisting arbitrary URL query variants and non-HTTPS documents (allow safe 14-param CDN image queries on mediaCache).
+  const parsedK=new URL(k);
+  const queryBlocked=this.media?!cacheableMediaSearch(parsedK):!!parsedK.search;
+  if(bypass||queryBlocked||!k.startsWith('https:')){this.bypasses++;if(bypass){this.remove(k);return transport(url,deadline,{'Cache-Control':'no-cache'});}return transport(url,deadline,{});}
   const old=this.entries.get(k),v=old&&validators(old.headers);if(v)this.conditional++;else this.misses++;
   let r=await transport(url,deadline,v?{...v,'Cache-Control':'no-cache'}:{});
   if(r.status===304){

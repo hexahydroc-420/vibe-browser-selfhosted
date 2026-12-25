@@ -5,7 +5,11 @@ function errorResult(message){return {content:[{type:'text',text:message}],isErr
 function looksLikeBinaryImage(s){
  if(!s||s.length<12)return false;
  const head=s.slice(0,64);
- return (head.includes('JFIF')||head.includes('Exif'))&&head.slice(0,4).includes('\uFFFD')||head.startsWith('\uFFFD\uFFFD\uFFFD\uFFFD')||head.startsWith('\u0089PNG')||head.startsWith('\uFFFDPNG')||/^GIF8[79]a/.test(head)||(head.startsWith('RIFF')&&head.slice(8,12)==='WEBP');
+ if((head.includes('JFIF')||head.includes('Exif'))&&head.slice(0,4).includes('\uFFFD')||head.startsWith('\uFFFD\uFFFD\uFFFD')||head.startsWith('\u0089PNG')||head.startsWith('\uFFFDPNG')||/^GIF8[79]a/.test(head)||(head.startsWith('RIFF')&&head.slice(8,12)==='WEBP'))return true;
+ const sample=s.slice(0,256);
+ let bad=0;
+ for(let i=0;i<sample.length;i++){const c=sample.charCodeAt(i);if(c===0xFFFD||c===0||(c<32&&c!==9&&c!==10&&c!==13))bad++;}
+ return sample.length>=32&&bad/sample.length>0.15;
 }
 export async function recoverWebFetch(name,args,result,{timeoutMs=15000,publicFetch=publicResearch}={}){
  if(String(name).toLowerCase().replace(/-/g,'_')!=='web_fetch'||result?.isError)return result;

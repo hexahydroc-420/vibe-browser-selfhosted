@@ -11,9 +11,11 @@ All core capabilities—multi-engine background search, lossless long-document H
 ## Key Enhancements Over Upstream `@vibebrowser/mcp`
 
 - **Self-Hosted PC Core (Zero Cloud Dependencies)**:
-  - `research_efficient_read`: DNS-pinned anonymous HTTP reader for 1–12 URLs with BM25 excerpts, `offset` + `matchMode` (`excerpt` | `section` | `slice`) lossless long-document reading, and YouTube bundles.
+  - **Web Archive Suite (`research_archive_lookup`, `research_archive_read`, `research_archive_diff`, `research_archive_local`)**: Parallel cached discovery across Arquivo.pt (`textsearch` + CDX `status:200` dead-link rescue), Wayback Machine CDX, Common Crawl Index (circuit-breaker cooldown), Megalodon, and Ghostarchive; multi-provider failover replay with per-hop DNS SSRF validation (`redirect: 'manual'`), Common Crawl WARC byte-range extraction, BM25/`offset` pagination, Level 2 real-browser rendering escalation (with strict CAPTCHA clean-stop), O(n log n) Patience diff (`before` vs `after` or `"live"`), and buffer-level local MHTML indexing/search/diff (`VIBE_ARCHIVE_DIR`, optional Wayback SPN2 via `IA_ACCESS_KEY`/`IA_SECRET_KEY`).
+  - `research_efficient_read`: DNS-pinned anonymous HTTP reader for 1–12 URLs with BM25 excerpts, `offset` + `matchMode` (`excerpt` | `section` | `slice`) lossless long-document reading, `archiveFallback: true` automatic dead-link recovery, and YouTube bundles.
   - `research_multi_search`: Owned background-tab search across up to 4 engines (`google`, `bing`, `brave`, `startpage`, `yahoo`) with FIFO queueing, identical-query coalescing, and 60s clean-result caching.
-  - `web_fetch` & YouTube InnerTube bundle: Article-first plain-text extraction plus single-call YouTube metadata, chapters, timestamped captions, and top comments (no browser tab required).
+  - `web_fetch` & YouTube InnerTube bundle: Article-first plain-text extraction with BM25 multi-word `extract` fallback, `archiveFallback: true` dead-link recovery, binary payload guards, RFC 9111 `304 Not Modified` CDN image revalidation, plus single-call YouTube metadata, chapters, timestamped captions, and top comments (no browser tab required).
+  - `research_budget_status`: Optional read-only (`$0`, 60s cache) free-tier quota lookup for Keenable/TinyFish API keys stored locally via `scripts/Set-ResearchProviderKeys.ps1` or environment variables (never exposes keys or PII).
   - `research_extract_batch`: Multi-mode extraction (`modes[]`: `article`, `links`, `images`, `tables`, `headings`, `search`, `metadata`, `media`, `frames`, `text`) across up to 6 tabs in one call.
   - `frame_*` & `frame_json_capture`: OOPIF iframe inspection and bounded read-only JSON capture.
   - `research_media_inspect`: Public image/PDF/audio/video metadata, interval seeking, and optional OCR (configure `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH` via environment variables).
@@ -30,6 +32,8 @@ vibe-browser-selfhosted/
 ├── scripts/
 │   ├── install-overlay.ps1                # One-command Windows installer (installs upstream + applies overlay)
 │   ├── Start-LocalHttpMcp.ps1             # Local self-hosted Streamable HTTP MCP launcher (127.0.0.1:8788/mcp)
+│   ├── Check-VibeLocalHealth.mjs          # Portable local HTTP MCP & archive/budget capability probe
+│   ├── Set-ResearchProviderKeys.ps1       # Optional local NTFS-ACL-locked key setup (Keenable / TinyFish / IA SPN2)
 │   ├── Select-VibeLocalSession.mjs        # Active browser relay session selector
 │   ├── Test-VibeRelayHealth.mjs           # Relay health check
 │   └── Test-VibeHttpHealth.mjs            # HTTP MCP health check
@@ -38,7 +42,9 @@ vibe-browser-selfhosted/
 │   │   ├── mcp_config.selfhosted.example.json    # Pure local PC MCP config
 │   │   ├── mcp_config.with-addons.example.json   # Optional Keenable + TinyFish add-on config
 │   │   └── vibe-browser-research-SKILL.md        # Agent routing skill template
-│   └── cloudflare-oauth-gateway/                 # Optional Cloudflare Workers OAuth 2.1 gateway template
+│   ├── cloudflare-oauth-gateway/                 # Optional Cloudflare Workers OAuth 2.1 gateway template (r30 + 23 unit tests)
+│   └── quality-audit/                            # Portable syntax/diff/privacy invariant test & Opengrep ruleset
+├── .github/workflows/ci.yml                      # Automated syntax, gateway policy unit tests, and privacy leak gate
 ├── README.md
 ├── README_ja.md
 └── LICENSE
@@ -94,7 +100,16 @@ All machine-specific paths are configurable via environment variables and defaul
 | `VIBE_ARCHIVE_DIR` | `<os.tmpdir>/vibe-mhtml-archives` | Directory for local MHTML archive storage |
 | `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | Directory for public news evidence cache |
 | `VIBE_LOCAL_SEARCH_MODE` | `enabled` | Local browser search policy: `enabled` (default for standalone PC), `fallback` (require `fallbackReason` when external search MCPs like Keenable/TinyFish are configured), or `disabled` |
+| `VIBE_RESEARCH_SECRETS_FILE` | `~/.config/vibe-browser/research-providers.json` | Optional local JSON file for Keenable/TinyFish/IA SPN2 API keys (or use `KEENABLE_API_KEY`, `TINYFISH_API_KEY`, `IA_ACCESS_KEY`, `IA_SECRET_KEY`) |
 | `VIBE_CLOUD_SSH_HOST` | *(disabled)* | Optional SSH host alias for remote HTTP offload |
+
+### Verification & Automated Quality Checks
+Run the bundled zero-dependency invariant tests and OAuth Gateway policy suite locally (also enforced by GitHub Actions CI):
+```powershell
+node --test .\optional\quality-audit\test-overlay-invariants.mjs
+node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
+node .\scripts\Check-VibeLocalHealth.mjs
+```
 
 ---
 

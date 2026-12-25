@@ -1,6 +1,9 @@
 import {mediaSchema,runMedia,mediaStatus,mediaWebFetchArgs} from './media-inspect.mjs';
+import {budgetSchema,runBudgetStatus} from './research-budget.mjs';
+import {archiveSchemas,archiveToolNames,runArchiveTool,archiveStatus,tryArchiveFallback} from './web-archive-server.mjs';
 import {multiSearchSchema,runMultiSearch,searchStatus} from './multi-search-server.mjs';
 import {efficientSchema,runEfficient,efficientStatus} from './efficient-read-server.mjs';
+import {evidenceExcerpt} from './evidence-excerpt.mjs';
 import {closeCloud} from './cloud-dispatch.mjs';
 import {refreshAdaptive,adaptiveStatus} from './adaptive-concurrency.mjs';
 import {parsedPublicStatus,publicUrl,publicResearch} from './research-public.bundle.mjs';
@@ -25,7 +28,7 @@ const RESEARCH_PROFILE_TOOLS = new Set([
     'list_pages','web_fetch','get_yt_captions','take_snapshot',
     'research_efficient_read','research_multi_search','research_batch_fetch','research_batch_snapshot','research_extract_batch',
     'research_article','research_links','research_images','research_tables','research_headings','research_search','research_metadata','research_media','research_frames','research_text',
-    'research_media_inspect','research_status','research_mcp_status'
+    'research_media_inspect','research_status','research_mcp_status','research_budget_status','research_archive_lookup','research_archive_read','research_archive_diff','research_archive_local'
 ]);
 const CORE_PROFILE_TOOLS = new Set([
     ...RESEARCH_PROFILE_TOOLS,
@@ -99,7 +102,7 @@ const PERF_REV = '2026-12-15-efficient-r28-dot';
 function catalogSources(connection){
  const raw=connection.getTools();
  const extension=raw.filter(t=>!isInternalMaintenance(t.name)&&t.name!=="auth_extension_probe"&&t.name!=="frame_native_op");
- const local=[...frameSchemas,...batchSchemas,...authSchemas,publicArchiveSchema,maintenanceSchema,statusSchema,actionSequenceSchema,...hwSchemas,tabMetricsSchema,...(dexterSchema?[dexterSchema]:[]),efficientSchema,mediaSchema,multiSearchSchema];
+ const local=[...frameSchemas,...batchSchemas,...authSchemas,publicArchiveSchema,maintenanceSchema,statusSchema,budgetSchema,...archiveSchemas,actionSequenceSchema,...hwSchemas,tabMetricsSchema,dexterSchema,efficientSchema,mediaSchema,multiSearchSchema];
  const main=[SET_REMOTE_TOOL,...extension,...local],ntt=nttSchemas;
  const totalTools=main.length+ntt.length;
  return {main,ntt,counts:{rawExtensionTools:raw.length,extensionTools:extension.length,localTools:totalTools-extension.length,totalTools}};
@@ -402,7 +405,7 @@ export class VibeMcpServer {
             if(name===efficientSchema.name)return tabScheduler.run(name,toRecord(args),()=>runEfficient(toRecord(args)));
             if(['web_fetch','research_batch_fetch'].includes(normalizeToolName(name)))await refreshAdaptive();
             if(nttSchemas.some(t=>t.name===name))return runNtt(name,toRecord(args),{listPages:()=>this.connection.callTool('list_pages',{},10000)});
-            if(dexterSchema&&name===dexterSchema.name&&["status","unload","warmup"].includes(args?.action))return dexterHandle(toRecord(args));if(dexterSchema&&name===dexterSchema.name)return tabScheduler.run("virtual_input",toRecord(args),()=>dexterHandle(toRecord(args),async(n,a)=>{
+            if(name===dexterSchema.name&&["status","unload","warmup"].includes(args?.action))return dexterHandle(toRecord(args));if(name===dexterSchema.name)return tabScheduler.run("virtual_input",toRecord(args),()=>dexterHandle(toRecord(args),async(n,a)=>{
  const tool=this.findToolByName(n);
  if(!tool)throw Error("Missing Vibe tool: "+n);
  const raw=(key,params,t)=>this.connection.callTool(key,params,t);
@@ -415,7 +418,15 @@ export class VibeMcpServer {
             if(name===statusSchema.name){
                 const fullC=this.catalogCaches.get('full')??{hits:0,misses:0,bytes:0,rev:null,tools:null};
                 const profiles=Object.fromEntries([...this.catalogCaches].map(([p,c])=>[p,{toolCount:c.tools?.length??0,bytes:c.bytes,rev:c.rev,hits:c.hits,misses:c.misses}]));
-                return {content:[{type:"text",text:JSON.stringify({revision:PERF_REV,memory:process.memoryUsage(),runtime:runtimeStatus(),connected:this.connection.isConnected(),httpSessions:this.sessions.size,sessionLifetime:this.sessionStatus(),catalogCache:{hits:fullC.hits,misses:fullC.misses,bytes:fullC.bytes,rev:fullC.rev,toolCount:fullC.tools?.length??0,sorted:true,ttlMs:this.connection.getTools().length>0?300000:5000,availableProfiles:Object.keys(TOOL_PROFILES),profiles},youtubeCache:youtubeCacheStatus(),efficientRead:efficientStatus(),mediaInspect:mediaStatus(),multiSearch:searchStatus(),adaptive:adaptiveStatus(),parsedPublic:parsedPublicStatus(),transport:this.config.remoteUuid?"remote":this.config.devtools?"devtools":"local",...catalogSources(this.connection).counts,maintenance:maintenanceStatus(),scheduler:tabScheduler.status(),transfer:{...transferStatus(),connectionPool:pinnedAgents.status(),revalidation:publicCache.status(),htmlParser:htmlParsePool.status()},debugger:frameRecovery.status(),captureCapabilities:{nativeWebp:this.connection.getTools().some(t=>t.name==='take_screenshot'&&t.inputSchema?.properties?.format?.enum?.includes('webp')),nativeMhtml:this.connection.getTools().some(t=>t.name==='research_capture'&&t.inputSchema?.properties?.mode?.enum?.includes('mhtml')),publicArchiveLocal:true}})}]};
+                return {content:[{type:"text",text:JSON.stringify({revision:PERF_REV,memory:process.memoryUsage(),runtime:runtimeStatus(),connected:this.connection.isConnected(),httpSessions:this.sessions.size,sessionLifetime:this.sessionStatus(),catalogCache:{hits:fullC.hits,misses:fullC.misses,bytes:fullC.bytes,rev:fullC.rev,toolCount:fullC.tools?.length??0,sorted:true,ttlMs:this.connection.getTools().length>0?300000:5000,availableProfiles:Object.keys(TOOL_PROFILES),profiles},youtubeCache:youtubeCacheStatus(),efficientRead:efficientStatus(),mediaInspect:mediaStatus(),multiSearch:searchStatus(),webArchive:archiveStatus(),adaptive:adaptiveStatus(),parsedPublic:parsedPublicStatus(),transport:this.config.remoteUuid?"remote":this.config.devtools?"devtools":"local",...catalogSources(this.connection).counts,maintenance:maintenanceStatus(),scheduler:tabScheduler.status(),transfer:{...transferStatus(),connectionPool:pinnedAgents.status(),revalidation:publicCache.status(),htmlParser:htmlParsePool.status()},debugger:frameRecovery.status(),captureCapabilities:{nativeWebp:this.connection.getTools().some(t=>t.name==='take_screenshot'&&t.inputSchema?.properties?.format?.enum?.includes('webp')),nativeMhtml:this.connection.getTools().some(t=>t.name==='research_capture'&&t.inputSchema?.properties?.mode?.enum?.includes('mhtml')),publicArchiveLocal:true}})}]};
+            }
+            if(name===budgetSchema.name){
+                const fullC=this.catalogCaches.get('full')??{rev:null,tools:null};
+                return runBudgetStatus(toRecord(args),{revision:PERF_REV,connected:this.connection.isConnected(),totalTools:fullC.tools?.length??0,catalogRev:fullC.rev,localSearchMode:searchStatus().localSearchMode,uptimeSeconds:Math.round(process.uptime())});
+            }
+            if(archiveToolNames.has(name)){
+                const archiveBridge=this.connection.isConnected()?{callTool:(n,a,t)=>callBounded(this.connection,n,a,t??15000)}:null;
+                return runArchiveTool(name,toRecord(args),archiveBridge);
             }
             return tabScheduler.run(normalizeToolName(name),toRecord(args),async()=>{
             // Handle set_remote FIRST — it's a meta-tool not in connection's tool list
@@ -485,10 +496,12 @@ export class VibeMcpServer {
                 }
                 const publicNewsResult = await tryPublicNews(name, toRecord(args));
                 if (publicNewsResult !== null) return publicNewsResult;
+                let webFetchPublicResult = null;
                 if (normalizeToolName(name) === 'web_fetch' && !args?.pageStateFormat && publicUrl(args?.url) && typeof args?.extract === 'string' && args.extract.trim() && args.extract !== 'vibe:multi_search' && !youtubeVideoId(args.url)) {
                     const q = args.extract.trim();
                     try {
                         const p = await publicResearch({ url: args.url }, { anchors: [q], media: true, timeoutMs: 12000 });
+                        webFetchPublicResult = p;
                         if (p.ok && p.method === 'media_metadata') {
                             if (/^image\//i.test(p.media?.mime ?? '') && /\b(?:ocr|read text|text recognition)\b|文字認識|OCR|画像内の文字/i.test(q)) {
                                 return await runMedia({ url: p.final_url ?? args.url, mode: 'ocr', language: /\bJapanese\b|日本語/i.test(q) ? 'ja' : /\bEnglish\b|英語/i.test(q) ? 'en' : 'auto', maxChars: 6000 });
@@ -501,15 +514,39 @@ export class VibeMcpServer {
                             const positions = [];
                             let at = 0;
                             while (positions.length < 6 && (at = low.indexOf(ql, at)) >= 0) { positions.push(at); at += Math.max(1, ql.length); }
-                            let start = 0;
+                            let start = 0, body = '', extractMode = 'literal';
+                            let bm25Info = null;
                             if (positions.length) {
                                 const head = src.slice(Math.max(0, positions[0] - 500), positions[0]);
                                 const br = Math.max(head.lastIndexOf('\n#'), head.lastIndexOf('\n\n'));
                                 start = Math.max(0, positions[0] - 500) + (br >= 0 ? br + 1 : 0);
+                                body = src.slice(start, start + 12000);
+                            } else if (src.length > 12000) {
+                                const ev = evidenceExcerpt(src, [], q, 12000);
+                                if (ev?.coverage?.matched > 0 && ev.text) {
+                                    body = ev.text;
+                                    extractMode = ev.coverage.method || 'bm25_lexical_evidence_v2';
+                                    bm25Info = { matchedTerms: ev.coverage.matched, totalTerms: ev.coverage.terms, passages: ev.coverage.passages };
+                                } else {
+                                    body = src.slice(0, 12000);
+                                }
+                            } else {
+                                body = src;
                             }
-                            const body = src.slice(start, start + 12000);
-                            const meta = { sourceChars: src.length, offset: start, returnedChars: body.length, truncated: start + body.length < src.length || start > 0, nextOffset: start + body.length < src.length ? start + body.length : null, extractMatched: positions.length > 0, ...(positions.length ? { matchOffsets: positions } : {}) };
+                            const meta = { sourceChars: src.length, offset: start, returnedChars: body.length, truncated: extractMode === 'literal' ? (start + body.length < src.length || start > 0) : body.length < src.length, ...(extractMode === 'literal' ? { nextOffset: start + body.length < src.length ? start + body.length : null } : {}), extractMode, extractMatched: positions.length > 0 || !!bm25Info, ...(positions.length ? { matchOffsets: positions } : {}), ...(bm25Info ? bm25Info : {}) };
                             return { content: [{ type: 'text', text: 'Fetched ' + (p.final_url ?? args.url) + ' (article HTTP extract)\n\n' + body + '\n\n[Research metadata] ' + JSON.stringify(meta) }], isError: false };
+                        }
+                    } catch {}
+                }
+                if (normalizeToolName(name) === 'web_fetch' && args?.archiveFallback === true && !args?.pageStateFormat && publicUrl(args?.url) && !youtubeVideoId(args.url)) {
+                    try {
+                        const p = webFetchPublicResult ?? await publicResearch({ url: args.url }, { timeoutMs: 10000 });
+                        if (!p.ok || !p.text?.trim()) {
+                            const ar = await tryArchiveFallback(args.url, { providers: 'fast', maxChars: 12000, query: typeof args?.extract === 'string' ? args.extract.trim() : undefined });
+                            if (ar) {
+                                const meta = { archivedFallback: { used: true, provider: ar.capture.provider, timestamp: ar.capture.isoDate || ar.capture.timestamp, replayUrl: ar.capture.replayUrl, originalError: p?.errorCode || 'FETCH_FAILED', originalStatus: p?.status ?? null }, sourceChars: ar.sourceChars, returnedChars: ar.returnedChars, truncated: ar.truncated };
+                                return { content: [{ type: 'text', text: `Fetched ${ar.capture.replayUrl} (web archive fallback for ${args.url})\n\n${ar.text}\n\n[Archive fallback metadata] ${JSON.stringify(meta)}` }], isError: false };
+                            }
                         }
                     } catch {}
                 }
@@ -1048,8 +1085,17 @@ function optimizeToolSchema(tool) {
 function enhanceYouTubeTool(tool) {
     const n = normalizeToolName(tool.name);
     if (n === 'web_fetch') {
-        const note = ' For YouTube watch/shorts/live/youtu.be URLs, returns title, channel, duration, views, published date, storyboard URL, chapters, description, timestamped captions/transcript and top comments in ONE call without opening a tab.';
-        return { ...tool, description: String(tool.description ?? '').includes('storyboard URL') ? tool.description : String(tool.description ?? '') + note };
+        const props = { ...(tool.inputSchema?.properties ?? {}) };
+        if (!props.archiveFallback) {
+            props.archiveFallback = { type: 'boolean', description: 'If true, automatically fall back to Web Archives (Arquivo/Wayback/CommonCrawl) when a public URL returns 404/410 or fails.' };
+        }
+        const note = ' For YouTube watch/shorts/live/youtu.be URLs, returns title, channel, duration, views, published date, storyboard URL, chapters, description, timestamped captions/transcript and top comments in ONE call without opening a tab. Set archiveFallback=true to auto-recover dead/404 public URLs from web archives.';
+        const desc = String(tool.description ?? '').includes('archiveFallback=true')
+            ? tool.description
+            : (String(tool.description ?? '').includes('storyboard URL')
+                ? String(tool.description ?? '') + ' Set archiveFallback=true to auto-recover dead/404 public URLs from web archives.'
+                : String(tool.description ?? '') + note);
+        return { ...tool, description: desc, inputSchema: { ...tool.inputSchema, properties: props } };
     }
     if (n === 'get_yt_captions') {
         const props = { ...(tool.inputSchema?.properties ?? {}) };
