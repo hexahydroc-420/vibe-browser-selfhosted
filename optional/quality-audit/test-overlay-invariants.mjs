@@ -48,6 +48,25 @@ test('archive-diff.mjs satisfies conservation, reflexivity, CRLF normalization, 
   assert.ok(trunc.unifiedDiff.length <= 1024);
 });
 
+test('connection.js includes remote relay liveness contracts (PR #162)', () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'overlay/dist/connection.js'), 'utf8');
+  for (const token of [
+    'EXTENSION_PROBE_TIMEOUT_MS',
+    'EXTENSION_RECONNECT_GRACE_MS',
+    'UNKNOWN_SESSION_MESSAGE',
+    'class RelayRequestError',
+    'extension_reconnecting',
+    'unknown_session',
+    'waitOutReconnectWindow(',
+    'probeExtensionResponsive(',
+    'measureExtensionState(',
+    'isSessionUnknown(',
+    'isExtensionReconnecting(',
+  ]) {
+    assert.ok(src.includes(token), `Missing expected relay liveness token: ${token}`);
+  }
+});
+
 test('repository privacy & sanitization gate: zero hardcoded local user paths, real Access domains, or tokens', () => {
   const forbidden = [
     /[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\(?!<)/i,

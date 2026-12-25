@@ -20,7 +20,7 @@
   - `frame_*` / `frame_json_capture`: OOPIF クロスオリジン iframe 検査および読み取り専用 JSON キャプチャ。
   - `research_media_inspect`: 公開画像・PDF・音声・動画のメタ情報・区間シーク・OCR（`ffmpeg` / `ffprobe` / `python` を環境変数または `PATH` で指定可能）。
   - **ツールプロファイル（`full` / `core` / `research`）**: `x-vibe-profile` ヘッダーまたは `?profile=` クエリで公開ツール数を切替。
-  - **接続安定化**: リレー再接続耐性、決定的な `tools/list` ソート、タブスケジューラのレーン分離。
+  - **接続安定化**: リレー再接続耐性、決定的な `tools/list` ソート、タブスケジューラのレーン分離に加え、上流 PR #162 のリモートリレー生存監視契約（`extension_reconnecting` 10 秒猶予待機・`unknown_session`/4004 切断判別・`RelayRequestError.errorCode` 保持・3 秒ディスパッチャ経路 `probeExtensionResponsive()` / `measureExtensionState()`）を統合。
 
 ---
 
