@@ -2,7 +2,7 @@
 
 [English README is here (README.md)](./README.md)
 
-[`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`) をベースに大幅な機能拡張・安定化を施し、**自宅 PC のセルフホストだけで主機能を完結できる**よう再構成・個人情報除去を行った非公式オーバーレイです。
+[`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`) をベースに大幅な機能拡張・安定化を施し、**自宅 PC のセルフホストだけで主機能を完結できる**よう設計した非公式オーバーレイです。
 
 複数エンジン並列検索、長文ページのロスレス HTTP 読込、YouTube フルバンドル取得、OOPIF iframe 検査、複数タブ一括抽出、メディア解析、リレー接続の安定化など、主要機能はすべて **ローカル PC 単体** で動作します。**Keenable** や **TinyFish** などの外部リモート MCP、および **Cloudflare Zero Trust MCP Portal / OAuth Gateway** は、必要な人だけが任意で追加できるオプション構成としています。
 
@@ -32,7 +32,7 @@
 
 ```text
 vibe-browser-mcp-enhanced/
-├── overlay/dist/                          # @vibebrowser/mcp@0.3.6 に上書きするサニタイズ済み拡張モジュール群
+├── overlay/dist/                          # @vibebrowser/mcp@0.3.6 に上書きする拡張・改良モジュール群
 ├── installer/
 │   ├── VibeBrowserMcpEnhanced.iss         # Inno Setup 7 製 Windows GUI インストーラー定義（日本語/英語・管理者権限不要）
 │   └── Build-Installer.ps1                # VibeBrowserMcpEnhanced-Setup-0.3.6.exe と SHA256SUMS.txt を生成
@@ -50,9 +50,9 @@ vibe-browser-mcp-enhanced/
 │   │   ├── mcp_config.selfhosted.example.json    # PC ローカル完結の MCP 設定例
 │   │   ├── mcp_config.with-addons.example.json   # Keenable / TinyFish を任意追加する設定例
 │   │   └── vibe-browser-research-SKILL.md        # エージェント向けルーティングスキル雛形
-│   ├── cloudflare-oauth-gateway/                 # 任意：Cloudflare Workers OAuth 2.1 ゲートウェイ雛形（r30・単体テスト 23 件同梱）
-│   └── quality-audit/                            # 構文・差分不変条件・プライバシー検査テスト＆Opengrep ルール集
-├── .github/workflows/ci.yml                      # GitHub Actions CI（構文・Gateway テスト・個人情報混入防止ゲート）
+│   ├── cloudflare-oauth-gateway/                 # 任意：Cloudflare Workers OAuth 2.1 ゲートウェイ雛形（単体テスト 23 件同梱）
+│   └── quality-audit/                            # 構文・不変条件・TabLedger/iGPU テスト＆Opengrep ルール集
+├── .github/workflows/ci.yml                      # GitHub Actions CI（自動テスト・検証ワークフロー）
 ├── README.md
 ├── README_ja.md
 └── LICENSE
@@ -67,12 +67,14 @@ vibe-browser-mcp-enhanced/
 - **Chromium 系ブラウザ**（Microsoft Edge / Edge Beta / Chrome）に Vibe Browser 拡張機能を導入し、ローカルリレーへ接続済みであること
 - *（任意・メディア/PDF/OCR 利用時）* `ffmpeg` / `ffprobe` / `python` が `PATH` にあること（または環境変数で指定）
 
-### 導入方法 A：Windows GUI インストーラー（新規導入におすすめ）
+### 1. インストール
+
+#### 方法 A：Windows GUI インストーラー（新規導入におすすめ）
 1. [GitHub Releases](https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced/releases) から `VibeBrowserMcpEnhanced-Setup-0.3.6.exe` をダウンロードします（必要に応じて `SHA256SUMS.txt` でハッシュ照合）。
 2. インストーラーを実行します（管理者権限不要・`%LOCALAPPDATA%\vibe-browser-mcp-enhanced` へ導入し、上流 `@vibebrowser/mcp@0.3.6` 導入＋オーバーレイ適用・スタートメニュー登録・公式拡張機能ページへの 1 クリック誘導まで自動で行います）。
    - ※未署名の個人 OSS ビルドのため、初回起動時に Windows SmartScreen 警告が出る場合があります（`詳細情報` → `実行` で進めるか、Inno Setup 6/7 を使って `.\installer\Build-Installer.ps1` でソースから自前ビルドできます）。
 
-### 導入方法 B：ソースからの CLI 導入
+#### 方法 B：ソースからの CLI 導入
 ```powershell
 git clone https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced.git
 cd vibe-browser-mcp-enhanced
@@ -102,7 +104,7 @@ http://127.0.0.1:8788/mcp
 ```
 
 ### 環境変数（任意設定）
-ハードコードされた個人パスはすべて排除しており、未指定時は `PATH` または OS 一時ディレクトリへフォールバックします。
+環境変数はすべて任意です。未指定時は `PATH` や OS の一時ディレクトリなど安全な既定値が使用されます。
 
 | 環境変数 | 既定値 | 用途 |
 | --- | --- | --- |
@@ -119,9 +121,10 @@ http://127.0.0.1:8788/mcp
 | `VIBE_CLOUD_SSH_HOST` | *（無効）* | 任意の外部 SSH オフロード先ホスト名 |
 
 ### 動作・品質検証テスト
-外部依存なしでローカル検証（および GitHub Actions CI）を実行できます。
+ローカル検証（および GitHub Actions CI）を以下のコマンドで実行できます。
 ```powershell
 node --test .\optional\quality-audit\test-overlay-invariants.mjs
+node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -153,9 +156,6 @@ node .\scripts\Check-VibeLocalHealth.mjs
 - **動作対象**: 本オーバーレイおよび拡張機能は、基本的に Chromium 系ブラウザ（Chrome / Edge / Brave 等）で広く動作する想定です。
 - **長期運用・保守の基準環境**: 作者による継続的な動作確認・運用保守は **Microsoft Edge Beta** を基準として行っています。
 - **専用ブラウザ分離の利点**: 個人プロファイル・Cookie の分離に加え、メインブラウザの再生音声を保護する優先度降格（`scripts/Set-VibeBackgroundPriority.ps1`）や内蔵 GPU（iGPU）へのオフロードを専用ブラウザ単体に安全適用できます。
-
-## プライバシー・サニタイズについて
-本公開リポジトリには **個人情報・API キー・トークン・独自ドメイン・Cloudflare アカウント ID・ブラウザプロファイル・セッション情報は一切含まれていません**。すべての環境依存値はプレースホルダまたは環境変数化されています。
 
 ## ライセンスと自由な再改造・再配布
 上流 `@vibebrowser/mcp` に合わせ、**Apache-2.0** ライセンスで公開しています（[`LICENSE`](./LICENSE) を参照）。
