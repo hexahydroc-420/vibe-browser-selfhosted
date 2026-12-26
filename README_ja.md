@@ -122,13 +122,15 @@ http://127.0.0.1:8788/mcp
 | `VIBE_RESEARCH_SECRETS_FILE` | `~/.config/vibe-browser/research-providers.json` | 任意の Keenable / TinyFish / IA SPN2 キー JSON パス（環境変数 `KEENABLE_API_KEY`・`TINYFISH_API_KEY`・`IA_ACCESS_KEY`・`IA_SECRET_KEY` でも指定可） |
 | `VIBE_TAB_LEDGER_TTL_MS` | `1200000`（20 分） | 非アクティブな MCP 所有調査タブを自動クローズするまでの無操作 TTL |
 | `VIBE_TAB_LEDGER_MAX_OPEN` | `6` | MCP 所有調査タブの同時上限（超過時は未使用最古から LRU 回収） |
+| `VIBE_LOCAL_AUTH_TOKEN` | *（未設定）* | 任意のローカル Bearer 認証トークン（設定時は `Authorization: Bearer <token>` が必須。`Start-LocalHttpMcp.ps1 -AuthToken` でも指定可） |
 | `VIBE_CLOUD_SSH_HOST` | *（無効）* | 任意の外部 SSH オフロード先ホスト名 |
 
 ### 動作・品質検証テスト
-ローカル検証（および GitHub Actions CI）を以下のコマンドで実行できます。
+ローカル検証（および GitHub Actions CI の **Ubuntu / Windows 両ランナー**）を以下のコマンドで実行できます。
 ```powershell
 node --test .\optional\quality-audit\test-overlay-invariants.mjs
 node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
+node --test .\optional\quality-audit\test-core-research-and-security.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -164,7 +166,7 @@ node .\scripts\Check-VibeLocalHealth.mjs
 
 ## セキュリティ・運用上の注意点
 - **上流バージョン固定（`@vibebrowser/mcp@0.3.6`）**: 上流パッケージへファイルを上書き適用するオーバーレイ方式のため、上流のみ単独更新すると改造が消える／不整合が起きる場合があります（必要に応じて `scripts/install-overlay.ps1` を再実行してください）。
-- **ローカル待ち受け（`127.0.0.1:8788`）の境界**: ローカル単体利用の利便性のためループバック待ち受けに認証トークンは設定していません。同一 PC 上の他プロセスから到達可能である点に留意し、外部公開する場合は必ず Cloudflare Tunnel＋Cloudflare Access 等の認証を前段に配置してください。
+- **ローカル待ち受け（`127.0.0.1:8788`）の境界**: 既定ではローカル単体利用の利便性のためループバック待ち受けに認証トークンを設定していません。同一 PC 上の他プロセスからのアクセスを制限したい場合は、`VIBE_LOCAL_AUTH_TOKEN` 環境変数（または `scripts/Start-LocalHttpMcp.ps1 -AuthToken`）で Bearer 認証を有効化できます。外部公開する場合は必ず Cloudflare Tunnel＋Cloudflare Access 等の認証を前段に配置してください。
 - **プロンプトインジェクション対策**: ログイン済みブラウザを操作する特性上、閲覧先ページの悪意ある指示による被害を防ぐため、専用プロファイルへの分離・高リスクな金融/管理アカウントの非ログイン・送信や購入操作の人間確認を徹底してください。
 - **公式拡張機能の権限とプライバシー**: Chrome Web Store 配布の公式 Vibe Browser 拡張機能は広範なブラウザ権限（`debugger`・タブ・全サイトアクセス等）を要求します。導入前に上流のプライバシーポリシー（`https://vibebrowser.app/privacy`）をご確認ください。
 

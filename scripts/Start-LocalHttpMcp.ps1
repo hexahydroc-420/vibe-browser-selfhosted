@@ -5,7 +5,8 @@ param(
   [string]$Path = "/mcp",
   [string]$AllowHost = "127.0.0.1",
   [ValidateSet("enabled", "fallback", "disabled")]
-  [string]$LocalSearchMode = "enabled"
+  [string]$LocalSearchMode = "enabled",
+  [string]$AuthToken = ""
 )
 $ErrorActionPreference = "Stop"
 
@@ -15,7 +16,14 @@ if (-not (Test-Path $cli)) {
 }
 
 $env:VIBE_LOCAL_SEARCH_MODE = $LocalSearchMode
-Write-Host "Starting Vibe Browser MCP Enhanced HTTP server on http://${BindHost}:${Port}${Path} (VIBE_LOCAL_SEARCH_MODE=$LocalSearchMode)"
+$authLabel = "loopback_open"
+if ($AuthToken -and $AuthToken.Trim().Length -gt 0) {
+  $env:VIBE_LOCAL_AUTH_TOKEN = $AuthToken.Trim()
+  $authLabel = "bearer_required"
+} elseif ($env:VIBE_LOCAL_AUTH_TOKEN -and $env:VIBE_LOCAL_AUTH_TOKEN.Trim().Length -gt 0) {
+  $authLabel = "bearer_required"
+}
+Write-Host "Starting Vibe Browser MCP Enhanced HTTP server on http://${BindHost}:${Port}${Path} (VIBE_LOCAL_SEARCH_MODE=$LocalSearchMode, localAuth=$authLabel)"
 & node $cli start `
   --transport http `
   --host $BindHost `

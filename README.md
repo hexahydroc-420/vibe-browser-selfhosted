@@ -122,13 +122,15 @@ All environment variables are optional and fall back to safe defaults (`PATH` or
 | `VIBE_RESEARCH_SECRETS_FILE` | `~/.config/vibe-browser/research-providers.json` | Optional local JSON file for Keenable/TinyFish/IA SPN2 API keys (or use `KEENABLE_API_KEY`, `TINYFISH_API_KEY`, `IA_ACCESS_KEY`, `IA_SECRET_KEY`) |
 | `VIBE_TAB_LEDGER_TTL_MS` | `1200000` (20m) | Idle TTL before auto-closing non-active MCP-owned background research tabs |
 | `VIBE_TAB_LEDGER_MAX_OPEN` | `6` | Maximum concurrent MCP-owned background research tabs before LRU eviction |
+| `VIBE_LOCAL_AUTH_TOKEN` | *(unset)* | Optional opt-in Bearer token required on `http://127.0.0.1:8788/mcp` (`Authorization: Bearer <token>`), or pass `-AuthToken` to `Start-LocalHttpMcp.ps1` |
 | `VIBE_CLOUD_SSH_HOST` | *(disabled)* | Optional SSH host alias for remote HTTP offload |
 
 ### Verification & Automated Quality Checks
-Run the bundled unit tests and health checks locally (also enforced by GitHub Actions CI):
+Run the bundled unit tests and health checks locally (also enforced by GitHub Actions CI on both **Ubuntu** and **Windows**):
 ```powershell
 node --test .\optional\quality-audit\test-overlay-invariants.mjs
 node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
+node --test .\optional\quality-audit\test-core-research-and-security.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -164,7 +166,7 @@ To keep AI browser automation cleanly separated from daily browsing (standard Ch
 
 ## Security & Operational Considerations
 - **Pinned upstream overlay (`@vibebrowser/mcp@0.3.6`)**: Because this project overlays files onto `@vibebrowser/mcp@0.3.6`, updating upstream independently may overwrite or conflict with overlay modules. Re-run `scripts/install-overlay.ps1` if needed.
-- **Local HTTP endpoint boundary (`127.0.0.1:8788`)**: The local launcher binds to loopback without an auth token for single-user desktop convenience. Any process on the same PC can reach `127.0.0.1:8788`; never expose it directly to a network without an authenticating reverse proxy (such as Cloudflare Tunnel + Cloudflare Access).
+- **Local HTTP endpoint boundary (`127.0.0.1:8788`)**: By default the local launcher binds to loopback without an auth token for single-user desktop convenience. Any process on the same PC can reach `127.0.0.1:8788`; set `VIBE_LOCAL_AUTH_TOKEN` (or pass `-AuthToken` to `scripts/Start-LocalHttpMcp.ps1`) to require `Authorization: Bearer <token>` even on loopback. Never expose it directly to a network without an authenticating reverse proxy (such as Cloudflare Tunnel + Cloudflare Access).
 - **Prompt injection defense**: Driving a logged-in browser carries inherent prompt-injection risk from untrusted web content. Use an isolated browser profile, avoid signing into high-risk financial/admin accounts, and keep human confirmation for state-changing actions.
 - **Official extension permissions & privacy**: The official Vibe Browser Chrome Web Store extension is maintained by Vibe Technologies and requires broad browser permissions (`debugger`, tabs, host access). Review the upstream privacy policy at `https://vibebrowser.app/privacy` before use.
 

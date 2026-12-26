@@ -179,6 +179,7 @@ Add to the user's MCP client configuration (exact config file location depends o
 
 ### 7. Optional Post-Install Hardening (Windows)
 - **Audio protection for primary browser**: Run `scripts\Set-VibeBackgroundPriority.ps1` to lower dedicated AI browser processes (`Edge Beta`) to `BelowNormal` (Priority 6).
+- **Opt-in loopback Bearer auth**: Set `VIBE_LOCAL_AUTH_TOKEN` (or pass `-AuthToken <secret>` to `scripts\Start-LocalHttpMcp.ps1`) to require `Authorization: Bearer <secret>` on `http://127.0.0.1:8788/mcp`.
 - **External search MCP hybrid mode**: If the user also uses Keenable or TinyFish, start with `-LocalSearchMode fallback` (`VIBE_LOCAL_SEARCH_MODE=fallback`).
 
 ---
