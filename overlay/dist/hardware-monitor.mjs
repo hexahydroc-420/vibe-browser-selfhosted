@@ -10,8 +10,8 @@ const definitions={
  get_media_metrics:['Read GPU video engine utilization; host-wide not per tab.','gpu'],
  get_cpu_sensors:['Read CPU temperature, package power, clocks and per-core PDH data.','cpu'],
  get_storage_metrics:['Read physical disk latency, IOPS, capacity and SMART sensors.','storage'],
- get_cloud_resources:['Read resource headroom on existing OVH VPS over fixed authenticated SSH probe. No VM creation.','cloud'],
- get_compute_route:['Select eligible local/OVH target from live capacity and declared requirements. Advisory, no execution.','route']
+ get_cloud_resources:['Read resource headroom on an optional remote VPS over fixed authenticated SSH probe. No VM creation.','cloud'],
+ get_compute_route:['Select eligible local/remote target from live capacity and declared requirements. Advisory, no execution.','route']
 };
 const routeProps={cpu_threads:{type:'number',minimum:0,maximum:128,default:1},ram_mib:{type:'number',minimum:0,maximum:1048576,default:512},vram_mib:{type:'number',minimum:0,maximum:1048576,default:0},disk_mib:{type:'number',minimum:0,maximum:10485760,default:0},prefer:{type:'string',enum:['local','cloud'],default:'local'}};
 export const hwSchemas=Object.entries(definitions).map(([name,[description]])=>({name,description,inputSchema:{type:'object',additionalProperties:false,properties:name==='get_performance_history'?{seconds:{type:'integer',minimum:3,maximum:5400,default:300}}:name==='get_compute_route'?routeProps:{}}}));

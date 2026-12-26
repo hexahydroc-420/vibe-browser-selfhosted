@@ -67,11 +67,17 @@ test('connection.js includes remote relay liveness contracts (PR #162)', () => {
   }
 });
 
-test('repository privacy & sanitization gate: zero hardcoded local user paths, real Access domains, or tokens', () => {
+test('auth-recovery-policy.json ships with an empty services list in public distribution', () => {
+  const policy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'overlay/dist/auth-recovery-policy.json'), 'utf8'));
+  assert.deepEqual(policy.services, []);
+});
+
+test('repository privacy & sanitization gate: zero hardcoded local user paths, personal GAS URLs, real Access domains, or tokens', () => {
   const forbidden = [
     /[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\(?!<)/i,
     /[D-Z]:\\(?:UserSoftware|Users)\\/i,
     /C:[/\\]Apps[/\\]vibe-cloudflare/i,
+    /https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}/i,
     /https:\/\/(?!your-team\.|example\.)[a-z0-9-]+\.cloudflareaccess\.com/i,
     /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
     /(?<![A-Za-z0-9_-])sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{40,}/,

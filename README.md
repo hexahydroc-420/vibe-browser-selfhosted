@@ -19,6 +19,8 @@ All core capabilities—multi-engine background search, lossless long-document H
   - `research_extract_batch`: Multi-mode extraction (`modes[]`: `article`, `links`, `images`, `tables`, `headings`, `search`, `metadata`, `media`, `frames`, `text`) across up to 6 tabs in one call.
   - `frame_*` & `frame_json_capture`: OOPIF iframe inspection and bounded read-only JSON capture.
   - `research_media_inspect`: Public image/PDF/audio/video metadata, interval seeking, and optional OCR (configure `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH` via environment variables).
+  - `auth_status` & `auth_ensure`: Detects expired sessions and brings the login screen forward for manual user login without ever reading passwords (configure optional target services in `overlay/dist/auth-recovery-policy.json`; defaults to empty `services: []`).
+  - **Local Hardware & Browser Telemetry**: Optional read-only metrics tools (`get_hardware_metrics`, `get_gpu_status`, `get_browser_metrics`, etc.) used by `adaptive-concurrency.mjs` when a local monitor is present.
   - **Tool Profiles (`full` / `core` / `research`)**: Filter exposed tools via `x-vibe-profile` header or `?profile=` query parameter.
   - **Automated MCP Tab Lifecycle & Audio-Safe Resource Throttling**:
     - `tab-ledger.mjs` (`McpTabLedger`): Fail-closed ownership tracking for `new_page` background tabs with automatic TTL (20m) and LRU (max 6 open) cleanup, permanent hand-off protection when a tab becomes `[ACTIVE]` or receives `switch_to_page`, and crash/restart persistence (`VIBE_TAB_LEDGER_*`).
@@ -157,7 +159,14 @@ To keep AI browser automation cleanly separated from daily browsing (standard Ch
 
 - **Compatibility**: The Vibe extension and this MCP overlay are expected to work broadly across Chromium-based browsers (Chrome, Edge, Brave, etc.).
 - **Primary maintenance target**: Long-term operation, testing, and maintenance by the author are performed on **Microsoft Edge Beta**.
+- **Unobtrusive background workflow (4t Tray Minimizer)**: In daily use, the author keeps Edge Beta minimized to the Windows system tray via **4t Tray Minimizer**. This allows smooth one-click/hotkey switching between fully hidden background operation and manual intervention (such as logins) while avoiding disruption to regular PC work.
 - **Benefits of a dedicated browser**: Isolating AI traffic in a separate browser binary makes it easy to protect personal profiles/cookies, apply Windows background priority lowering (`scripts/Set-VibeBackgroundPriority.ps1`) to avoid audio dropouts in your primary browser, and offload the AI browser to an integrated GPU (iGPU).
+
+## Security & Operational Considerations
+- **Pinned upstream overlay (`@vibebrowser/mcp@0.3.6`)**: Because this project overlays files onto `@vibebrowser/mcp@0.3.6`, updating upstream independently may overwrite or conflict with overlay modules. Re-run `scripts/install-overlay.ps1` if needed.
+- **Local HTTP endpoint boundary (`127.0.0.1:8788`)**: The local launcher binds to loopback without an auth token for single-user desktop convenience. Any process on the same PC can reach `127.0.0.1:8788`; never expose it directly to a network without an authenticating reverse proxy (such as Cloudflare Tunnel + Cloudflare Access).
+- **Prompt injection defense**: Driving a logged-in browser carries inherent prompt-injection risk from untrusted web content. Use an isolated browser profile, avoid signing into high-risk financial/admin accounts, and keep human confirmation for state-changing actions.
+- **Official extension permissions & privacy**: The official Vibe Browser Chrome Web Store extension is maintained by Vibe Technologies and requires broad browser permissions (`debugger`, tabs, host access). Review the upstream privacy policy at `https://vibebrowser.app/privacy` before use.
 
 ## License & Free Reuse / Redistribution
 Licensed under **Apache-2.0** (matching upstream `@vibebrowser/mcp`; see [`LICENSE`](./LICENSE)).
