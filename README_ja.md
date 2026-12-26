@@ -20,6 +20,10 @@
   - `frame_*` / `frame_json_capture`: OOPIF クロスオリジン iframe 検査および読み取り専用 JSON キャプチャ。
   - `research_media_inspect`: 公開画像・PDF・音声・動画のメタ情報・区間シーク・OCR（`ffmpeg` / `ffprobe` / `python` を環境変数または `PATH` で指定可能）。
   - **ツールプロファイル（`full` / `core` / `research`）**: `x-vibe-profile` ヘッダーまたは `?profile=` クエリで公開ツール数を切替。
+  - **MCP タブ自動ライフサイクル管理＆メイン音声保護**:
+    - `tab-ledger.mjs`（`McpTabLedger`）: `new_page` 由来のバックグラウンド調査タブだけを厳密追跡（Fail-Closed）し、無操作 TTL（既定 20 分）・上限 LRU（既定 6 タブ）で自動クローズ。ユーザーがアクティブ化（`[ACTIVE]`）または `switch_to_page` したタブは自動的にユーザー所有へ永久昇格し保護（再起動耐性あり、`VIBE_TAB_LEDGER_*` で調整可）。
+    - `multi-search-server.mjs`: バックグラウンド検索タブが Google `/sorry/index` 等の既知チャレンジ画面へ遷移しても未アクティブのまま安全に自動クローズし、ゾンビタブ残留を防止。
+    - `adaptive-concurrency.mjs` / `scripts/Set-VibeBackgroundPriority.ps1`: dGPU に加え内蔵 GPU（AMD iGPU 等）の 3D エンジン・VRAM 逼迫を検知してブラウザ並列度を自動制限（`igpu_pressure`）し、裏方ブラウザのプロセス優先度を `BelowNormal`（Priority 6）へ降格することでメインブラウザの再生音声途切れを防止。
   - **接続安定化**: リレー再接続耐性、決定的な `tools/list` ソート、タブスケジューラのレーン分離に加え、上流 PR #162 のリモートリレー生存監視契約（`extension_reconnecting` 10 秒猶予待機・`unknown_session`/4004 切断判別・`RelayRequestError.errorCode` 保持・3 秒ディスパッチャ経路 `probeExtensionResponsive()` / `measureExtensionState()`）を統合。
 
 ---
@@ -101,6 +105,8 @@ http://127.0.0.1:8788/mcp
 | `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | 公開ニュース取得キャッシュ保存先 |
 | `VIBE_LOCAL_SEARCH_MODE` | `enabled` | ローカル検索（`research_multi_search`）の制御モード：`enabled`（セルフホスト単体既定）、`fallback`（外部検索 MCP 併用時に `fallbackReason` 指定を要求）、`disabled`（無効化）。`Start-LocalHttpMcp.ps1 -LocalSearchMode fallback` でも指定可 |
 | `VIBE_RESEARCH_SECRETS_FILE` | `~/.config/vibe-browser/research-providers.json` | 任意の Keenable / TinyFish / IA SPN2 キー JSON パス（環境変数 `KEENABLE_API_KEY`・`TINYFISH_API_KEY`・`IA_ACCESS_KEY`・`IA_SECRET_KEY` でも指定可） |
+| `VIBE_TAB_LEDGER_TTL_MS` | `1200000`（20 分） | 非アクティブな MCP 所有調査タブを自動クローズするまでの無操作 TTL |
+| `VIBE_TAB_LEDGER_MAX_OPEN` | `6` | MCP 所有調査タブの同時上限（超過時は未使用最古から LRU 回収） |
 | `VIBE_CLOUD_SSH_HOST` | *（無効）* | 任意の外部 SSH オフロード先ホスト名 |
 
 ### 動作・品質検証テスト

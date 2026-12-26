@@ -23,6 +23,9 @@ jobs:
       - name: Overlay syntax, archive-diff invariants, and privacy sanitization checks
         run: node --test optional/quality-audit/test-overlay-invariants.mjs
 
+      - name: Tab ledger lifecycle and iGPU throttling unit tests
+        run: node --test optional/quality-audit/test-tab-ledger-and-igpu.mjs
+
       - name: Remote relay liveness contract tests (PR #162 on @vibebrowser/mcp@0.3.6 overlay)
         run: |
           mkdir -p /tmp/vibe-ci
