@@ -1,0 +1,18 @@
+Vibe Browser MCP Enhanced
+Copyright 2026 hexahydroc-420
+
+This product includes software derived from @vibebrowser/mcp (0.3.6) by
+Vibe Technologies (https://github.com/VibeTechnologies/vibe-mcp), licensed
+under the Apache License, Version 2.0.
+
+Standalone packaging note:
+The 10 upstream runtime entrypoints (browser-cli.js, browser-main.js,
+chrome-use-connection.js, cli.js, devtools-fallback.js, index.js, ollama.js,
+relay-daemon.js, types.js, version.js) and the modified core modules
+(connection.js, relay.js, server.js, tool-annotations.js) are bundled under
+Apache-2.0 so Vibe Browser MCP Enhanced can run standalone without overwriting
+node_modules/@vibebrowser/mcp.
+
+The official Vibe Browser Chrome Web Store extension is NOT included in this
+repository and remains governed by its own upstream terms and privacy policy
+(https://vibebrowser.app/privacy).

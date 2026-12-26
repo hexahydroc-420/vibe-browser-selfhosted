@@ -86,6 +86,17 @@ test('connection.js includes remote relay liveness contracts (PR #162)', () => {
   }
 });
 
+test('standalone package.json has zero @vibebrowser/mcp overwrite dependency and NOTICE + core entrypoints exist', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.dependencies?.['@vibebrowser/mcp'], undefined);
+  assert.equal(pkg.optionalDependencies?.['@vibebrowser/mcp'], undefined);
+  assert.equal(pkg.devDependencies?.['@vibebrowser/mcp'], undefined);
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'NOTICE')), true);
+  for (const f of ['browser-cli.js', 'browser-main.js', 'chrome-use-connection.js', 'cli.js', 'devtools-fallback.js', 'index.js', 'ollama.js', 'relay-daemon.js', 'types.js', 'version.js']) {
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'overlay/dist', f)), true, `Missing standalone entrypoint: ${f}`);
+  }
+});
+
 test('auth-recovery-policy.json ships with an empty services list in public distribution', () => {
   const policy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'overlay/dist/auth-recovery-policy.json'), 'utf8'));
   assert.deepEqual(policy.services, []);

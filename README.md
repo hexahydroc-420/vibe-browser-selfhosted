@@ -2,7 +2,7 @@
 
 [日本語版 README はこちら (README_ja.md)](./README_ja.md) | **For AI Agents**: See [AGENTS_INSTALL.md](./AGENTS_INSTALL.md) (dedicated agent setup playbook & canonical references; also indexed in [llms.txt](./llms.txt))
 
-An unofficial **self-hosted PC-first** enhancement overlay built on top of [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
+An unofficial **self-hosted PC-first standalone MCP server** derived from [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`, Apache-2.0). Runs independently without overwriting `node_modules/@vibebrowser/mcp`.
 
 All core capabilities—multi-engine background search, lossless long-document HTTP reading, YouTube full-bundle extraction, OOPIF iframe inspection, batch tab extraction, media inspection, and resilient relay handling—run **directly on your own PC** without requiring any third-party cloud service. External remote MCP services (such as **Keenable**, **TinyFish**, or a **Cloudflare Zero Trust MCP Portal / OAuth Gateway**) are strictly **optional plug-in add-ons**.
 
@@ -165,7 +165,8 @@ To keep AI browser automation cleanly separated from daily browsing (standard Ch
 - **Benefits of a dedicated browser**: Isolating AI traffic in a separate browser binary makes it easy to protect personal profiles/cookies, apply Windows background priority lowering (`scripts/Set-VibeBackgroundPriority.ps1`) to avoid audio dropouts in your primary browser, and offload the AI browser to an integrated GPU (iGPU).
 
 ## Security & Operational Considerations
-- **Pinned upstream overlay (`@vibebrowser/mcp@0.3.6`)**: Because this project overlays files onto `@vibebrowser/mcp@0.3.6`, updating upstream independently may overwrite or conflict with overlay modules. Re-run `scripts/install-overlay.ps1` if needed.
+- **Standalone package architecture & startup integrity check**: Ships all Apache-2.0 runtime entrypoints (`package.json`, `NOTICE`, `overlay/dist/*`) so `npm update @vibebrowser/mcp` can never overwrite or break enhanced features. `Start-LocalHttpMcp.ps1` verifies core file SHA-256 hashes against `runtime-manifest.json` on startup (optional `-LegacyOverlay` mode retained for backward compatibility).
+- **Pinned upstream base (`@vibebrowser/mcp@0.3.6`)**: Upstream improvements are merged intentionally into this standalone package rather than silently overwritten.
 - **Local HTTP endpoint boundary (`127.0.0.1:8788`)**: By default the local launcher binds to loopback without an auth token for single-user desktop convenience. Any process on the same PC can reach `127.0.0.1:8788`; set `VIBE_LOCAL_AUTH_TOKEN` (or pass `-AuthToken` to `scripts/Start-LocalHttpMcp.ps1`) to require `Authorization: Bearer <token>` even on loopback. Never expose it directly to a network without an authenticating reverse proxy (such as Cloudflare Tunnel + Cloudflare Access).
 - **Prompt injection defense**: Driving a logged-in browser carries inherent prompt-injection risk from untrusted web content. Use an isolated browser profile, avoid signing into high-risk financial/admin accounts, and keep human confirmation for state-changing actions.
 - **Official extension permissions & privacy**: The official Vibe Browser Chrome Web Store extension is maintained by Vibe Technologies and requires broad browser permissions (`debugger`, tabs, host access). Review the upstream privacy policy at `https://vibebrowser.app/privacy` before use.

@@ -2,7 +2,7 @@
 
 [English README is here (README.md)](./README.md) | **AI エージェント向け導入手順**: [AGENTS_INSTALL.md](./AGENTS_INSTALL.md)（エージェント自動導入用プレイブック・安定参照先一覧 / [llms.txt](./llms.txt)）
 
-[`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`) をベースに大幅な機能拡張・安定化を施し、**自宅 PC のセルフホストだけで主機能を完結できる**よう設計した非公式オーバーレイです。
+[`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`, Apache-2.0) をベースに大幅な機能拡張・安定化を施し、**自宅 PC のセルフホストだけで主機能を完結できる独立パッケージ**として再構成した非公式サーバーです（`node_modules/@vibebrowser/mcp` への上書きを行わないため、上流更新による競合・消失が発生しません）。
 
 複数エンジン並列検索、長文ページのロスレス HTTP 読込、YouTube フルバンドル取得、OOPIF iframe 検査、複数タブ一括抽出、メディア解析、リレー接続の安定化など、主要機能はすべて **ローカル PC 単体** で動作します。**Keenable** や **TinyFish** などの外部リモート MCP、および **Cloudflare Zero Trust MCP Portal / OAuth Gateway** は、必要な人だけが任意で追加できるオプション構成としています。
 
@@ -165,7 +165,8 @@ node .\scripts\Check-VibeLocalHealth.mjs
 - **専用ブラウザ分離の利点**: 個人プロファイル・Cookie の分離に加え、メインブラウザの再生音声を保護する優先度降格（`scripts/Set-VibeBackgroundPriority.ps1`）や内蔵 GPU（iGPU）へのオフロードを専用ブラウザ単体に安全適用できます。
 
 ## セキュリティ・運用上の注意点
-- **上流バージョン固定（`@vibebrowser/mcp@0.3.6`）**: 上流パッケージへファイルを上書き適用するオーバーレイ方式のため、上流のみ単独更新すると改造が消える／不整合が起きる場合があります（必要に応じて `scripts/install-overlay.ps1` を再実行してください）。
+- **独立パッケージ方式＆起動時 SHA-256 整合性チェック**: 上流 Apache-2.0 の実行エントリポイント一式を同梱した独立パッケージ（`package.json` / `NOTICE` / `overlay/dist/*`）のため、上流 `@vibebrowser/mcp` の更新で改造が上書き・消失することはありません。`Start-LocalHttpMcp.ps1` は起動時に `runtime-manifest.json` で主要ファイルの SHA-256 を自動検証します（互換用途に `-LegacyOverlay` モードも維持）。
+- **上流ベースバージョン（`@vibebrowser/mcp@0.3.6`）**: 上流側の修正は意図的な差分マージで取り込む設計です。
 - **ローカル待ち受け（`127.0.0.1:8788`）の境界**: 既定ではローカル単体利用の利便性のためループバック待ち受けに認証トークンを設定していません。同一 PC 上の他プロセスからのアクセスを制限したい場合は、`VIBE_LOCAL_AUTH_TOKEN` 環境変数（または `scripts/Start-LocalHttpMcp.ps1 -AuthToken`）で Bearer 認証を有効化できます。外部公開する場合は必ず Cloudflare Tunnel＋Cloudflare Access 等の認証を前段に配置してください。
 - **プロンプトインジェクション対策**: ログイン済みブラウザを操作する特性上、閲覧先ページの悪意ある指示による被害を防ぐため、専用プロファイルへの分離・高リスクな金融/管理アカウントの非ログイン・送信や購入操作の人間確認を徹底してください。
 - **公式拡張機能の権限とプライバシー**: Chrome Web Store 配布の公式 Vibe Browser 拡張機能は広範なブラウザ権限（`debugger`・タブ・全サイトアクセス等）を要求します。導入前に上流のプライバシーポリシー（`https://vibebrowser.app/privacy`）をご確認ください。
