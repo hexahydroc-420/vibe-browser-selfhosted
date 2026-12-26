@@ -1,0 +1,23 @@
+{
+  "name": "vibe-browser-mcp-enhanced",
+  "version": "0.3.6-enhanced.20261227.3",
+  "type": "module",
+  "description": "Standalone self-hosted enhanced MCP server derived from @vibebrowser/mcp (0.3.6, Apache-2.0)",
+  "license": "Apache-2.0",
+  "main": "./overlay/dist/index.js",
+  "bin": {
+    "vibe-browser-mcp-enhanced": "./overlay/dist/cli.js",
+    "vibe-browser-cli": "./overlay/dist/browser-main.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "commander": "^12.0.0",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "chrome-devtools-mcp": "^0.21.0"
+  }
+}

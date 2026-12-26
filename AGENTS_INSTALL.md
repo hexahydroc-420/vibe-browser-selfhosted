@@ -121,12 +121,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$repoDir\scripts\install-ov
 ### Verify Installed Files
 ```powershell
 $inst = "$env:LOCALAPPDATA\vibe-browser-mcp-enhanced"
-foreach ($f in @('cli.js','server.js','connection.js','tab-ledger.mjs','web-archive-server.mjs')) {
-  $p = Join-Path $inst "node_modules\@vibebrowser\mcp\dist\$f"
+foreach ($f in @('cli.js','server.js','connection.js','tab-ledger.mjs','local-auth.mjs','web-archive-server.mjs')) {
+  $p = Join-Path $inst "dist\$f"
   if (-not (Test-Path $p)) { throw "Missing: $p" }
   node --check $p
 }
-Write-Output 'OVERLAY_INSTALL_OK'
+if (-not (Test-Path (Join-Path $inst "dist\runtime-manifest.json"))) { throw "Missing runtime-manifest.json" }
+Write-Output 'STANDALONE_INSTALL_OK'
 ```
 
 ---

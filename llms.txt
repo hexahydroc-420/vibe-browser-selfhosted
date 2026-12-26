@@ -1,6 +1,6 @@
 # Vibe Browser MCP Enhanced
 
-> Unofficial, self-hosted PC-first enhancement overlay for `@vibebrowser/mcp` (`0.3.6`), licensed under Apache-2.0.
+> Unofficial, self-hosted PC-first standalone MCP server derived from `@vibebrowser/mcp` (`0.3.6`), licensed under Apache-2.0. Runs independently without overwriting `node_modules/@vibebrowser/mcp`.
 
 ## For AI Agents
 - [AI Agent Installation Playbook (Windows, near-fresh host ready)](./AGENTS_INSTALL.md): Deterministic probe, winget bootstrap, overlay install, browser hand-off boundary, verification, failure recovery, and canonical upstream reference URLs.

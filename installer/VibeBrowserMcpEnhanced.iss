@@ -44,8 +44,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [CustomMessages]
-english.TaskApplyOverlay=Install upstream @vibebrowser/mcp@{#BaseMcpVersion} and apply enhanced overlay (requires Node.js 20+)
-japanese.TaskApplyOverlay=上流 @vibebrowser/mcp@{#BaseMcpVersion} を導入し拡張オーバーレイを適用する（Node.js 20+ 必須）
+english.TaskApplyOverlay=Install standalone dependencies and runtime (derived from @vibebrowser/mcp@{#BaseMcpVersion}, requires Node.js 20+)
+japanese.TaskApplyOverlay=独立パッケージ依存関係とランタイムを導入する（@vibebrowser/mcp@{#BaseMcpVersion} 由来・Node.js 20+ 必須）
 english.TaskDesktopIcon=Create a Desktop shortcut to start the local HTTP MCP server
 japanese.TaskDesktopIcon=デスクトップにローカル HTTP MCP 起動ショートカットを作成する
 english.RunOpenExt=Open the official Vibe Browser extension page (install into Edge Beta / Chrome)
@@ -54,8 +54,8 @@ english.RunStartMcp=Start Vibe Browser MCP Enhanced local HTTP server (http://12
 japanese.RunStartMcp=Vibe Browser MCP Enhanced ローカル HTTP サーバーを起動する (http://127.0.0.1:8788/mcp)
 english.NodeMissingMsg=Node.js (node.exe) was not found in PATH.%nYou can still unpack the files now, then install Node.js 20+ and run scripts\install-overlay.ps1 later.%n%nContinue installation?
 japanese.NodeMissingMsg=PATH に Node.js (node.exe) が見つかりませんでした。%nこのままファイルを展開し、後から Node.js 20 以上を導入して scripts\install-overlay.ps1 を実行することも可能です。%n%nインストールを続行しますか？
-english.StatusApplying=Installing @vibebrowser/mcp@{#BaseMcpVersion} and applying enhanced overlay...
-japanese.StatusApplying=@vibebrowser/mcp@{#BaseMcpVersion} の導入と拡張オーバーレイの適用中...
+english.StatusApplying=Installing standalone runtime dependencies and building runtime manifest...
+japanese.StatusApplying=独立ランタイム依存関係の導入とマニフェスト作成中...
 
 [Tasks]
 Name: "applyoverlay"; Description: "{cm:TaskApplyOverlay}"; Flags: checkedonce
@@ -65,6 +65,8 @@ Name: "desktopicon"; Description: "{cm:TaskDesktopIcon}"; Flags: unchecked
 Source: "..\overlay\dist\*"; DestDir: "{app}\overlay\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\scripts\*"; DestDir: "{app}\scripts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\optional\*"; DestDir: "{app}\optional"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "node_modules\*,dist\*"
+Source: "..\package.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README_ja.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -86,6 +88,7 @@ Filename: "{#OfficialExtURL}"; Description: "{cm:RunOpenExt}"; Flags: shellexec 
 Filename: "powershell.exe"; Parameters: "-NoExit -ExecutionPolicy Bypass -File ""{app}\scripts\Start-LocalHttpMcp.ps1"" -InstallDir ""{app}"""; WorkingDir: "{app}"; Description: "{cm:RunStartMcp}"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallDelete]
+Type: filesandordirs; Name: "{app}\dist"
 Type: filesandordirs; Name: "{app}\node_modules"
 Type: files; Name: "{app}\package.json"
 Type: files; Name: "{app}\package-lock.json"
