@@ -14,7 +14,7 @@ Follow these operational rules strictly so installation succeeds reliably from a
    - Install missing prerequisites (`Node.js 20+`, `Git`, `Microsoft Edge Beta`) via `winget` when available (ask the user only if UAC / elevation or license acceptance blocks non-interactive execution).
    - Install the overlay (`scripts/install-overlay.ps1` or the silent Inno Setup `.exe` from GitHub Releases) into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced` (per-user, no admin required).
    - Verify syntax, relay health, and HTTP MCP readiness before declaring completion.
-2. **Always hand off these steps to the human user** (never bypass CAPTCHAs, auth prompts, or browser extension store UI):
+2. **Always hand off these steps to the human user** :
    - Installing the official **Vibe Browser** extension from the Chrome Web Store into the target browser (**Microsoft Edge Beta** recommended for isolation).
    - Enabling **"MCP External Control"** inside the Vibe Browser extension settings.
    - Completing any initial site logins the user wants the browser profile to hold.
