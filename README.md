@@ -1,6 +1,6 @@
 # Vibe Browser MCP Enhanced (Extended Self-Hosted Overlay)
 
-[日本語版 README はこちら (README_ja.md)](./README_ja.md)
+[日本語版 README はこちら (README_ja.md)](./README_ja.md) | **For AI Agents**: See [AGENTS_INSTALL.md](./AGENTS_INSTALL.md) (dedicated agent setup playbook & canonical references; also indexed in [llms.txt](./llms.txt))
 
 An unofficial **self-hosted PC-first** enhancement overlay built on top of [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
 
@@ -53,6 +53,8 @@ vibe-browser-mcp-enhanced/
 │   ├── cloudflare-oauth-gateway/                 # Optional Cloudflare Workers OAuth 2.1 gateway template (23 unit tests)
 │   └── quality-audit/                            # Portable syntax, invariant, tab-ledger, and Opengrep checks
 ├── .github/workflows/ci.yml                      # Automated CI test and validation workflow
+├── AGENTS_INSTALL.md                             # Dedicated AI-agent installation playbook & reference index
+├── llms.txt                                      # Machine-readable project index for AI agents
 ├── README.md
 ├── README_ja.md
 └── LICENSE
