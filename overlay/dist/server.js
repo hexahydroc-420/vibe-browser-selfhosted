@@ -55,6 +55,7 @@ import { FrameRecovery, schemas as frameSchemas } from './frame-recovery.js';
 import { batchSchemas, runResearchBatch } from './research-batch.js';
 import {actionSequenceSchema,scheduleActionSequence} from './action-sequence.mjs';
 import { tabScheduler } from './tab-scheduler.mjs';
+import { tabLedger } from './tab-ledger.mjs';
 import {maintenanceSchema,runMaintenance,isInternalMaintenance,maintenanceStatus} from './maintenance-local.mjs';
 import {transferStatus,browserFetchGate,runtimeStatus} from './transfer-efficiency.mjs';
 import {pinnedAgents} from './pinned-agent-pool.mjs';
@@ -255,6 +256,10 @@ export class VibeMcpServer {
         else {
             await this.startStdioServer();
         }
+        tabLedger.startSweep({
+            isConnected: () => this.connection.isConnected(),
+            callTool: (toolName, toolArgs, timeout) => tabScheduler.run(toolName, toolArgs, () => callBounded(this.connection, toolName, toolArgs, timeout ?? 5000)),
+        });
         this.registerProcessHandlers();
     }
     /**
@@ -418,7 +423,7 @@ export class VibeMcpServer {
             if(name===statusSchema.name){
                 const fullC=this.catalogCaches.get('full')??{hits:0,misses:0,bytes:0,rev:null,tools:null};
                 const profiles=Object.fromEntries([...this.catalogCaches].map(([p,c])=>[p,{toolCount:c.tools?.length??0,bytes:c.bytes,rev:c.rev,hits:c.hits,misses:c.misses}]));
-                return {content:[{type:"text",text:JSON.stringify({revision:PERF_REV,memory:process.memoryUsage(),runtime:runtimeStatus(),connected:this.connection.isConnected(),httpSessions:this.sessions.size,sessionLifetime:this.sessionStatus(),catalogCache:{hits:fullC.hits,misses:fullC.misses,bytes:fullC.bytes,rev:fullC.rev,toolCount:fullC.tools?.length??0,sorted:true,ttlMs:this.connection.getTools().length>0?300000:5000,availableProfiles:Object.keys(TOOL_PROFILES),profiles},youtubeCache:youtubeCacheStatus(),efficientRead:efficientStatus(),mediaInspect:mediaStatus(),multiSearch:searchStatus(),webArchive:archiveStatus(),adaptive:adaptiveStatus(),parsedPublic:parsedPublicStatus(),transport:this.config.remoteUuid?"remote":this.config.devtools?"devtools":"local",...catalogSources(this.connection).counts,maintenance:maintenanceStatus(),scheduler:tabScheduler.status(),transfer:{...transferStatus(),connectionPool:pinnedAgents.status(),revalidation:publicCache.status(),htmlParser:htmlParsePool.status()},debugger:frameRecovery.status(),captureCapabilities:{nativeWebp:this.connection.getTools().some(t=>t.name==='take_screenshot'&&t.inputSchema?.properties?.format?.enum?.includes('webp')),nativeMhtml:this.connection.getTools().some(t=>t.name==='research_capture'&&t.inputSchema?.properties?.mode?.enum?.includes('mhtml')),publicArchiveLocal:true}})}]};
+                return {content:[{type:"text",text:JSON.stringify({revision:PERF_REV,memory:process.memoryUsage(),runtime:runtimeStatus(),connected:this.connection.isConnected(),httpSessions:this.sessions.size,sessionLifetime:this.sessionStatus(),catalogCache:{hits:fullC.hits,misses:fullC.misses,bytes:fullC.bytes,rev:fullC.rev,toolCount:fullC.tools?.length??0,sorted:true,ttlMs:this.connection.getTools().length>0?300000:5000,availableProfiles:Object.keys(TOOL_PROFILES),profiles},youtubeCache:youtubeCacheStatus(),efficientRead:efficientStatus(),mediaInspect:mediaStatus(),multiSearch:searchStatus(),webArchive:archiveStatus(),adaptive:adaptiveStatus(),parsedPublic:parsedPublicStatus(),transport:this.config.remoteUuid?"remote":this.config.devtools?"devtools":"local",...catalogSources(this.connection).counts,maintenance:maintenanceStatus(),scheduler:tabScheduler.status(),tabLedger:tabLedger.status(),transfer:{...transferStatus(),connectionPool:pinnedAgents.status(),revalidation:publicCache.status(),htmlParser:htmlParsePool.status()},debugger:frameRecovery.status(),captureCapabilities:{nativeWebp:this.connection.getTools().some(t=>t.name==='take_screenshot'&&t.inputSchema?.properties?.format?.enum?.includes('webp')),nativeMhtml:this.connection.getTools().some(t=>t.name==='research_capture'&&t.inputSchema?.properties?.mode?.enum?.includes('mhtml')),publicArchiveLocal:true}})}]};
             }
             if(name===budgetSchema.name){
                 const fullC=this.catalogCaches.get('full')??{rev:null,tools:null};
@@ -640,6 +645,7 @@ export class VibeMcpServer {
                 const framed = await frameRecovery.after(name, preparedArgs, response.mode==='minimal'?recovered:await this.withFallbackPageContent(name, preparedArgs, recovered), bridge);
                 const enriched = response.mode==='minimal'?framed:await appendYouTubeSnapshot(name, preparedArgs, framed);
                 const shaped = shapeResponse(name,response.mode,annotateAuth(name,preparedArgs,enriched));
+                try { tabLedger.observeToolCall(normalizeToolName(name), preparedArgs, shaped); } catch {}
                 return {
                     content: shaped.content,
                     isError: shaped.isError,

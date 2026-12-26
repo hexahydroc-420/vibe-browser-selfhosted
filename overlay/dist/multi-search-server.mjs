@@ -5,7 +5,7 @@ const LOCAL_SEARCH_MODE=(()=>{const m=String(process.env.VIBE_LOCAL_SEARCH_MODE?
 const FALLBACK_REASONS=['external_unavailable','external_insufficient','serp_verification','regional_exact'];
 const baseDesc='Search up to four public search engines with one or two explicit public queries using owned background tabs; merge deduplicated result URLs with provenance. Brave displayed URLs are separately verified by anonymous HTTP; no account-specific result search or challenge bypass. No existing tabs are read or changed.';
 export const multiSearchSchema={name:'research_multi_search',description:LOCAL_SEARCH_MODE==='fallback'?'[DEPRECATED / FALLBACK ONLY] Prefer integrated external search MCPs (e.g. keenable_search_web_pages, tinyfish_search) first. Pass fallbackReason when external search is unavailable/insufficient or multi-engine SERP verification is required. '+baseDesc:LOCAL_SEARCH_MODE==='disabled'?'[DISABLED BY VIBE_LOCAL_SEARCH_MODE=disabled] Use external search MCPs instead. '+baseDesc:baseDesc,inputSchema:{type:'object',additionalProperties:false,required:['queries'],properties:{queries:{type:'array',minItems:1,maxItems:2,items:{type:'string',minLength:1,maxLength:300}},engines:{type:'array',minItems:1,maxItems:4,uniqueItems:true,items:{type:'string',enum:['google','bing','brave','startpage','yahoo']}},maxPerEngine:{type:'integer',minimum:1,maximum:8,default:5},maxChars:{type:'integer',minimum:2000,maximum:24000,default:12000},fallbackReason:{type:'string',enum:FALLBACK_REASONS,description:'Required when VIBE_LOCAL_SEARCH_MODE=fallback: explain why external search MCP could not be used.'}}},annotations:{title:'Research Multi Search',readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}};
-const stats={calls:0,completed:0,failed:0,opened:0,closed:0,braveVerified:0,braveRejected:0,guardRetries:0,braveConversationNormalized:0,cacheHits:0,coalesced:0,queuedTotal:0,queuePeak:0,queueTimeouts:0,queueRejected:0,identityReasons:{}};let busy=false;
+const stats={calls:0,completed:0,failed:0,opened:0,closed:0,challengeClosed:0,braveVerified:0,braveRejected:0,guardRetries:0,braveConversationNormalized:0,cacheHits:0,coalesced:0,queuedTotal:0,queuePeak:0,queueTimeouts:0,queueRejected:0,identityReasons:{}};let busy=false;
 const SEARCH_CACHE_TTL_MS=60000,SEARCH_CACHE_MAX=24,SEARCH_QUEUE_MAX=4,SEARCH_QUEUE_WAIT_MS=40000;
 const searchCache=new Map(),inflightSearches=new Map(),waitQueue=[];
 function searchCacheKey({queries,engines,max,cap}){return JSON.stringify([queries.map(q=>q.trim()),[...engines].sort(),max,cap]);}
@@ -143,6 +143,20 @@ function identityReason(tab,state){
  if(state.ready!=='complete')return mismatch?`not_ready_${mismatch}`:'not_ready';
  return mismatch;
 }
+export function isKnownSearchChallenge(engine,state){
+ try{
+  if(!state||typeof state!=='object'||state.hidden!==true)return false;
+  const u=new URL(state.url);
+  if(u.protocol!=='https:')return false;
+  const h=u.hostname.toLowerCase(),p=u.pathname.toLowerCase();
+  if(engine==='google'&&(h==='www.google.com'||h==='google.com')&&p.startsWith('/sorry'))return true;
+  if(engine==='bing'&&(h==='www.bing.com'||h==='bing.com')&&(p.startsWith('/ck/')||p.includes('captcha')||p.includes('challenge')))return true;
+  if(engine==='brave'&&h==='search.brave.com'&&(p.includes('captcha')||p.includes('challenge')))return true;
+  if(engine==='startpage'&&(h==='www.startpage.com'||h==='startpage.com')&&(p.includes('captcha')||p.includes('challenge')||p.includes('/sp/search')))return false;
+  if(engine==='yahoo'&&h.endsWith('.yahoo.co.jp')&&(p.includes('captcha')||p.includes('sorry')))return true;
+  return false;
+ }catch{return false}
+}
 function matchesDocument(tab,state){
  if(!safeState(state,tab.engine,tab.query))return false;
  if(!tab.first)return true;
@@ -202,8 +216,11 @@ export async function multiSearchNative(a,call,{get=publicResearch,useCache=true
    if(cleanupReasons.get(id)==='guard_denied'||cleanupReasons.get(id)==='identity_changed')return false;
    try{
     // Never close a tab after user activation, query/navigation change or lost ownership.
+    // Exception: known search-engine challenge redirects (e.g. Google /sorry/index) on an
+    // AI-owned, still-hidden background tab are safe to close so zombie challenge tabs never leak.
     const state=resultOf(await cleanupCall('evaluate_script',{tabId:id,function:stateExpr},5000));
-    if(!matchesDocument(ownedTab,state)){
+    const isChallenge=!matchesDocument(ownedTab,state)&&isKnownSearchChallenge(engine,state);
+    if(!matchesDocument(ownedTab,state)&&!isChallenge){
      const r=identityReason(ownedTab,state);
      if(ownedTab.first||state.hidden!==true||state.ready==='complete')recordIdentityReason(`${engine}:close_${r??'unknown'}`);
      cleanupReasons.set(id,ownedTab.first||state.hidden!==true||state.ready==='complete'?'identity_changed':'not_ready');
@@ -212,9 +229,10 @@ export async function multiSearchNative(a,call,{get=publicResearch,useCache=true
     const guard=resultOf(await cleanupCall('virtual_input',{tabId:id,engine:'dom',steps:[{action:'wait',ms:1}]},5000));
     if(guard.ok!==true){cleanupReasons.set(id,'guard_denied');return false;}
     const after=resultOf(await cleanupCall('evaluate_script',{tabId:id,function:stateExpr},5000));
-    if(!matchesDocument(ownedTab,after)||after.origin!==state.origin||canonicalDocUrl(after.url,engine)!==canonicalDocUrl(state.url,engine)){cleanupReasons.set(id,'identity_changed');return false;}
+    const afterValid=isChallenge?(isKnownSearchChallenge(engine,after)&&after.origin===state.origin):(matchesDocument(ownedTab,after)&&after.origin===state.origin&&canonicalDocUrl(after.url,engine)===canonicalDocUrl(state.url,engine));
+    if(!afterValid){cleanupReasons.set(id,'identity_changed');return false;}
     await cleanupCall('close_page',{pageId:id,responseMode:'minimal'},7000).then(textOf);
-    owned.delete(id);cleanupReasons.delete(id);stats.closed++;return true
+    owned.delete(id);cleanupReasons.delete(id);stats.closed++;if(isChallenge)stats.challengeClosed++;return true
    }catch(e){cleanupReasons.set(id,/guard|ownership/i.test(String(e.message))?'guard_denied':'state_unavailable');return false}
   }
  try{

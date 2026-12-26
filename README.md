@@ -20,6 +20,10 @@ All core capabilities—multi-engine background search, lossless long-document H
   - `frame_*` & `frame_json_capture`: OOPIF iframe inspection and bounded read-only JSON capture.
   - `research_media_inspect`: Public image/PDF/audio/video metadata, interval seeking, and optional OCR (configure `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH` via environment variables).
   - **Tool Profiles (`full` / `core` / `research`)**: Filter exposed tools via `x-vibe-profile` header or `?profile=` query parameter.
+  - **Automated MCP Tab Lifecycle & Audio-Safe Resource Throttling**:
+    - `tab-ledger.mjs` (`McpTabLedger`): Fail-closed ownership tracking for `new_page` background tabs with automatic TTL (20m) and LRU (max 6 open) cleanup, permanent hand-off protection when a tab becomes `[ACTIVE]` or receives `switch_to_page`, and crash/restart persistence (`VIBE_TAB_LEDGER_*`).
+    - `multi-search-server.mjs`: Automatically closes hidden AI-owned search tabs redirected to known challenge pages (e.g. Google `/sorry/index`) so zombie tabs do not accumulate.
+    - `adaptive-concurrency.mjs` & `scripts/Set-VibeBackgroundPriority.ps1`: Monitors integrated GPU (iGPU) 3D engine & VRAM pressure alongside dGPU (`igpu_pressure` -> `browser: 1`) and lowers background AI browser processes to `BelowNormal` (Priority 6) so primary browser audio (`audiodg.exe` / Chrome `AudioService`) is never preempted.
   - **Resilient Relay & Session Management**: Conservative reconnect/recovery, deterministic `tools/list` sorting, tab scheduler lanes, and upstream PR #162 remote relay liveness contracts (`extension_reconnecting` 10s grace window, `unknown_session`/close `4004` decoding, structured `RelayRequestError.errorCode`, and 3s dispatcher-path `probeExtensionResponsive()` / `measureExtensionState()`).
 
 ---
@@ -101,6 +105,8 @@ All machine-specific paths are configurable via environment variables and defaul
 | `VIBE_EVIDENCE_DIR` | `<os.tmpdir>/vibe-research-evidence` | Directory for public news evidence cache |
 | `VIBE_LOCAL_SEARCH_MODE` | `enabled` | Local browser search policy: `enabled` (default for standalone PC), `fallback` (require `fallbackReason` when external search MCPs like Keenable/TinyFish are configured), or `disabled` |
 | `VIBE_RESEARCH_SECRETS_FILE` | `~/.config/vibe-browser/research-providers.json` | Optional local JSON file for Keenable/TinyFish/IA SPN2 API keys (or use `KEENABLE_API_KEY`, `TINYFISH_API_KEY`, `IA_ACCESS_KEY`, `IA_SECRET_KEY`) |
+| `VIBE_TAB_LEDGER_TTL_MS` | `1200000` (20m) | Idle TTL before auto-closing non-active MCP-owned background research tabs |
+| `VIBE_TAB_LEDGER_MAX_OPEN` | `6` | Maximum concurrent MCP-owned background research tabs before LRU eviction |
 | `VIBE_CLOUD_SSH_HOST` | *(disabled)* | Optional SSH host alias for remote HTTP offload |
 
 ### Verification & Automated Quality Checks
