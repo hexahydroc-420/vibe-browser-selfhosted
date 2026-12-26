@@ -2,7 +2,7 @@
 
 [日本語版 README はこちら (README_ja.md)](./README_ja.md)
 
-An unofficial, sanitized, **self-hosted PC-first** enhancement overlay built on top of [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
+An unofficial **self-hosted PC-first** enhancement overlay built on top of [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
 
 All core capabilities—multi-engine background search, lossless long-document HTTP reading, YouTube full-bundle extraction, OOPIF iframe inspection, batch tab extraction, media inspection, and resilient relay handling—run **directly on your own PC** without requiring any third-party cloud service. External remote MCP services (such as **Keenable**, **TinyFish**, or a **Cloudflare Zero Trust MCP Portal / OAuth Gateway**) are strictly **optional plug-in add-ons**.
 
@@ -32,7 +32,7 @@ All core capabilities—multi-engine background search, lossless long-document H
 
 ```text
 vibe-browser-mcp-enhanced/
-├── overlay/dist/                          # Sanitized custom/patched modules applied on top of @vibebrowser/mcp@0.3.6
+├── overlay/dist/                          # Enhanced/patched modules applied on top of @vibebrowser/mcp@0.3.6
 ├── installer/
 │   ├── VibeBrowserMcpEnhanced.iss         # Inno Setup 7 bilingual (EN/JA) per-user Windows GUI installer script
 │   └── Build-Installer.ps1                # Compiles VibeBrowserMcpEnhanced-Setup-0.3.6.exe + SHA256SUMS.txt
@@ -50,9 +50,9 @@ vibe-browser-mcp-enhanced/
 │   │   ├── mcp_config.selfhosted.example.json    # Pure local PC MCP config
 │   │   ├── mcp_config.with-addons.example.json   # Optional Keenable + TinyFish add-on config
 │   │   └── vibe-browser-research-SKILL.md        # Agent routing skill template
-│   ├── cloudflare-oauth-gateway/                 # Optional Cloudflare Workers OAuth 2.1 gateway template (r30 + 23 unit tests)
-│   └── quality-audit/                            # Portable syntax/diff/privacy invariant test & Opengrep ruleset
-├── .github/workflows/ci.yml                      # Automated syntax, gateway policy unit tests, and privacy leak gate
+│   ├── cloudflare-oauth-gateway/                 # Optional Cloudflare Workers OAuth 2.1 gateway template (23 unit tests)
+│   └── quality-audit/                            # Portable syntax, invariant, tab-ledger, and Opengrep checks
+├── .github/workflows/ci.yml                      # Automated CI test and validation workflow
 ├── README.md
 ├── README_ja.md
 └── LICENSE
@@ -67,12 +67,14 @@ vibe-browser-mcp-enhanced/
 - **Chromium-based browser** (Microsoft Edge / Edge Beta / Chrome) with the Vibe Browser extension installed and connected to the local relay.
 - *(Optional for media/PDF/OCR tools)* `ffmpeg`, `ffprobe`, and `python` on `PATH` (or set `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH`).
 
-### Option A: Windows GUI Installer (Recommended for New Users)
+### 1. Install
+
+#### Option A: Windows GUI Installer (Recommended for New Users)
 1. Download `VibeBrowserMcpEnhanced-Setup-0.3.6.exe` (and verify `SHA256SUMS.txt`) from the [GitHub Releases](https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced/releases) page.
 2. Run the installer (no administrator privileges required; installs into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced`, automatically installs upstream `@vibebrowser/mcp@0.3.6` + applies the overlay, creates Start Menu shortcuts, and offers a 1-click link to install the official Vibe Browser extension).
    - *Note*: Because this is an unsigned community OSS build, Windows SmartScreen may show a warning on first launch (`More info` -> `Run anyway`), or you can inspect and compile the installer yourself with Inno Setup 6/7 via `.\installer\Build-Installer.ps1`.
 
-### Option B: CLI Install from Source
+#### Option B: CLI Install from Source
 ```powershell
 git clone https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced.git
 cd vibe-browser-mcp-enhanced
@@ -102,7 +104,7 @@ Copy `optional/remote-mcp-addons/mcp_config.selfhosted.example.json` into your M
 ```
 
 ### Environment Variables (Optional)
-All machine-specific paths are configurable via environment variables and default safely to `PATH` / OS temp directory:
+All environment variables are optional and fall back to safe defaults (`PATH` or the OS temp directory) when unset:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -119,9 +121,10 @@ All machine-specific paths are configurable via environment variables and defaul
 | `VIBE_CLOUD_SSH_HOST` | *(disabled)* | Optional SSH host alias for remote HTTP offload |
 
 ### Verification & Automated Quality Checks
-Run the bundled zero-dependency invariant tests and OAuth Gateway policy suite locally (also enforced by GitHub Actions CI):
+Run the bundled unit tests and health checks locally (also enforced by GitHub Actions CI):
 ```powershell
 node --test .\optional\quality-audit\test-overlay-invariants.mjs
+node --test .\optional\quality-audit\test-tab-ledger-and-igpu.mjs
 node --test .\optional\cloudflare-oauth-gateway\tests\*.test.mjs
 node .\scripts\Check-VibeLocalHealth.mjs
 ```
@@ -153,9 +156,6 @@ To keep AI browser automation cleanly separated from daily browsing (standard Ch
 - **Compatibility**: The Vibe extension and this MCP overlay are expected to work broadly across Chromium-based browsers (Chrome, Edge, Brave, etc.).
 - **Primary maintenance target**: Long-term operation, testing, and maintenance by the author are performed on **Microsoft Edge Beta**.
 - **Benefits of a dedicated browser**: Isolating AI traffic in a separate browser binary makes it easy to protect personal profiles/cookies, apply Windows background priority lowering (`scripts/Set-VibeBackgroundPriority.ps1`) to avoid audio dropouts in your primary browser, and offload the AI browser to an integrated GPU (iGPU).
-
-## Privacy & Sanitization
-This public release contains **no personal credentials, API keys, private domains, account IDs, browser profiles, or session data**. All hostnames, paths, and identifiers have been replaced with portable defaults or placeholders.
 
 ## License & Free Reuse / Redistribution
 Licensed under **Apache-2.0** (matching upstream `@vibebrowser/mcp`; see [`LICENSE`](./LICENSE)).
