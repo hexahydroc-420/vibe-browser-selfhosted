@@ -138,8 +138,18 @@ To access your self-hosted PC from remote/mobile clients:
 
 ---
 
+## Browser Isolation & Maintenance Target
+To keep AI browser automation cleanly separated from daily browsing (standard Chrome / Edge), the author assigns **Microsoft Edge Beta** exclusively to Vibe Browser (with occasional manual interaction only for tasks like initial site login).
+
+- **Compatibility**: The Vibe extension and this MCP overlay are expected to work broadly across Chromium-based browsers (Chrome, Edge, Brave, etc.).
+- **Primary maintenance target**: Long-term operation, testing, and maintenance by the author are performed on **Microsoft Edge Beta**.
+- **Benefits of a dedicated browser**: Isolating AI traffic in a separate browser binary makes it easy to protect personal profiles/cookies, apply Windows background priority lowering (`scripts/Set-VibeBackgroundPriority.ps1`) to avoid audio dropouts in your primary browser, and offload the AI browser to an integrated GPU (iGPU).
+
 ## Privacy & Sanitization
 This public release contains **no personal credentials, API keys, private domains, account IDs, browser profiles, or session data**. All hostnames, paths, and identifiers have been replaced with portable defaults or placeholders.
 
-## License
-Apache-2.0 (see [`LICENSE`](./LICENSE)).
+## License & Free Reuse / Redistribution
+Licensed under **Apache-2.0** (matching upstream `@vibebrowser/mcp`; see [`LICENSE`](./LICENSE)).
+
+- **No prior permission or contact with the author is required**: You are free to fork, modify, re-customize, redistribute, publish your own builds, and use this overlay commercially or non-commercially, subject only to standard Apache-2.0 terms (retaining copyright/license notices and noting modifications).
+- **Upstream browser extension note**: The official Vibe Browser extension distributed via the Chrome Web Store is governed by its own upstream terms/license and is not redistributed inside this repository.
