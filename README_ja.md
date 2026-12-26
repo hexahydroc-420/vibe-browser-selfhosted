@@ -1,6 +1,6 @@
 # Vibe Browser MCP Enhanced（公式ベース機能拡張・セルフホスト版）
 
-[English README is here (README.md)](./README.md)
+[English README is here (README.md)](./README.md) | **AI エージェント向け導入手順**: [AGENTS_INSTALL.md](./AGENTS_INSTALL.md)（エージェント自動導入用プレイブック・安定参照先一覧 / [llms.txt](./llms.txt)）
 
 [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`) をベースに大幅な機能拡張・安定化を施し、**自宅 PC のセルフホストだけで主機能を完結できる**よう設計した非公式オーバーレイです。
 
@@ -53,6 +53,8 @@ vibe-browser-mcp-enhanced/
 │   ├── cloudflare-oauth-gateway/                 # 任意：Cloudflare Workers OAuth 2.1 ゲートウェイ雛形（単体テスト 23 件同梱）
 │   └── quality-audit/                            # 構文・不変条件・TabLedger/iGPU テスト＆Opengrep ルール集
 ├── .github/workflows/ci.yml                      # GitHub Actions CI（自動テスト・検証ワークフロー）
+├── AGENTS_INSTALL.md                             # AI エージェント専用導入プレイブック＆安定一次資料リスト
+├── llms.txt                                      # AI エージェント向けルートインデックス
 ├── README.md
 ├── README_ja.md
 └── LICENSE
