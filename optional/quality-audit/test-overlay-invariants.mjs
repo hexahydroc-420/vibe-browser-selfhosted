@@ -34,7 +34,9 @@ test('overlay/dist source modules contain no eval, new Function, or redirect:fol
   for (const ent of fs.readdirSync(distDir, { withFileTypes: true })) {
     if (!ent.isFile() || !/\.(js|mjs)$/.test(ent.name)) continue;
     if (ent.name === 'research-public.bundle.mjs') continue;
-    const txt = fs.readFileSync(path.join(distDir, ent.name), 'utf8');
+    const raw = fs.readFileSync(path.join(distDir, ent.name), 'utf8');
+    // Strip block and line comments so security rationale comments do not false-positive
+    const txt = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
     if (/\beval\s*\(/.test(txt)) violations.push({ file: ent.name, rule: 'no-eval' });
     if (/\bnew\s+Function\s*\(/.test(txt)) violations.push({ file: ent.name, rule: 'no-new-function' });
     if (/redirect\s*:\s*['"]follow['"]/.test(txt)) violations.push({ file: ent.name, rule: 'no-redirect-follow' });
