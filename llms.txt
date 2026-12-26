@@ -1,0 +1,17 @@
+# Vibe Browser MCP Enhanced
+
+> Unofficial, self-hosted PC-first enhancement overlay for `@vibebrowser/mcp` (`0.3.6`), licensed under Apache-2.0.
+
+## For AI Agents
+- [AI Agent Installation Playbook (Windows, near-fresh host ready)](./AGENTS_INSTALL.md): Deterministic probe, winget bootstrap, overlay install, browser hand-off boundary, verification, failure recovery, and canonical upstream reference URLs.
+- [Agent Routing Skill Template](./optional/remote-mcp-addons/vibe-browser-research-SKILL.md): Tool routing guide for local-first and optional hybrid (Keenable/TinyFish) research.
+
+## For Human Users
+- [README (English)](./README.md): Features, Windows GUI installer / CLI quickstart, environment variables, optional add-ons, Edge Beta isolation policy, and Apache-2.0 license.
+- [README (Japanese / 日本語)](./README_ja.md): 日本語ドキュメント全文。
+
+## Key Repository Paths
+- `overlay/dist/`: Enhanced modules applied on top of `@vibebrowser/mcp@0.3.6` (Web Archive Suite, `McpTabLedger`, PR #162 remote relay liveness, iGPU throttling, YouTube InnerTube, OOPIF iframe tools).
+- `installer/VibeBrowserMcpEnhanced.iss` & `installer/Build-Installer.ps1`: Inno Setup 7 bilingual Windows GUI installer source.
+- `scripts/`: CLI installer (`install-overlay.ps1`), HTTP MCP launcher (`Start-LocalHttpMcp.ps1`), health probes (`Check-VibeLocalHealth.mjs`, `Test-VibeRelayHealth.mjs`, `Test-VibeHttpHealth.mjs`), and audio-safe priority helper (`Set-VibeBackgroundPriority.ps1`).
+- `.github/workflows/ci.yml`: Automated test suites (43 tests).
