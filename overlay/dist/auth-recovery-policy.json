@@ -1,16 +1,3 @@
 {
-  "services": [
-    {
-      "id": "google-apps-script-jobs",
-      "applicationUrl": "https://script.google.com/macros/s/AKfycbyM429AiWEnjMkeeHhuPZHw8z8BWQF3yYisLGDiWH5vTvk0g1fsq-az4HY9ieYs2gwa/exec",
-      "expectedTitle": "案件リスト",
-      "loginOrigins": [
-        "https://accounts.google.com"
-      ],
-      "nativeSubmit": {
-        "enabled": false
-      },
-      "gasFrame": true
-    }
-  ]
+  "services": []
 }

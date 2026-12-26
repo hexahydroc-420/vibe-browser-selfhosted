@@ -19,6 +19,8 @@
   - `research_extract_batch`: 最大6タブに対し `modes[]`（`article`, `links`, `images`, `tables`, `headings`, `search`, `metadata`, `media`, `frames`, `text`）を 1 コールで一括抽出。
   - `frame_*` / `frame_json_capture`: OOPIF クロスオリジン iframe 検査および読み取り専用 JSON キャプチャ。
   - `research_media_inspect`: 公開画像・PDF・音声・動画のメタ情報・区間シーク・OCR（`ffmpeg` / `ffprobe` / `python` を環境変数または `PATH` で指定可能）。
+  - `auth_status` / `auth_ensure`: セッション切れを検知し、パスワードを一切読み取らずにログイン画面を前面表示して手動ログインを支援（対象サービスは `overlay/dist/auth-recovery-policy.json` で任意設定・既定は空配列 `services: []`）。
+  - **ハードウェア・ブラウザ監視ツール群**: `get_hardware_metrics` / `get_gpu_status` / `get_browser_metrics` 等の読み取り専用メトリクス（ローカル監視デーモン併用時に `adaptive-concurrency.mjs` が参照）。
   - **ツールプロファイル（`full` / `core` / `research`）**: `x-vibe-profile` ヘッダーまたは `?profile=` クエリで公開ツール数を切替。
   - **MCP タブ自動ライフサイクル管理＆メイン音声保護**:
     - `tab-ledger.mjs`（`McpTabLedger`）: `new_page` 由来のバックグラウンド調査タブだけを厳密追跡（Fail-Closed）し、無操作 TTL（既定 20 分）・上限 LRU（既定 6 タブ）で自動クローズ。ユーザーがアクティブ化（`[ACTIVE]`）または `switch_to_page` したタブは自動的にユーザー所有へ永久昇格し保護（再起動耐性あり、`VIBE_TAB_LEDGER_*` で調整可）。
@@ -157,7 +159,14 @@ node .\scripts\Check-VibeLocalHealth.mjs
 
 - **動作対象**: 本オーバーレイおよび拡張機能は、基本的に Chromium 系ブラウザ（Chrome / Edge / Brave 等）で広く動作する想定です。
 - **長期運用・保守の基準環境**: 作者による継続的な動作確認・運用保守は **Microsoft Edge Beta** を基準として行っています。
+- **バックグラウンド非表示運用（4t Tray Minimizer）**: 作者の運用では、普段は **4t Tray Minimizer** で Edge Beta をタスクトレイへ格納しています。これにより普段はバックグラウンド非表示で PC 操作を極力邪魔せず、ログイン登録などが必要なときだけスムーズに手動操作へ切り替えられる運用を実現しています。
 - **専用ブラウザ分離の利点**: 個人プロファイル・Cookie の分離に加え、メインブラウザの再生音声を保護する優先度降格（`scripts/Set-VibeBackgroundPriority.ps1`）や内蔵 GPU（iGPU）へのオフロードを専用ブラウザ単体に安全適用できます。
+
+## セキュリティ・運用上の注意点
+- **上流バージョン固定（`@vibebrowser/mcp@0.3.6`）**: 上流パッケージへファイルを上書き適用するオーバーレイ方式のため、上流のみ単独更新すると改造が消える／不整合が起きる場合があります（必要に応じて `scripts/install-overlay.ps1` を再実行してください）。
+- **ローカル待ち受け（`127.0.0.1:8788`）の境界**: ローカル単体利用の利便性のためループバック待ち受けに認証トークンは設定していません。同一 PC 上の他プロセスから到達可能である点に留意し、外部公開する場合は必ず Cloudflare Tunnel＋Cloudflare Access 等の認証を前段に配置してください。
+- **プロンプトインジェクション対策**: ログイン済みブラウザを操作する特性上、閲覧先ページの悪意ある指示による被害を防ぐため、専用プロファイルへの分離・高リスクな金融/管理アカウントの非ログイン・送信や購入操作の人間確認を徹底してください。
+- **公式拡張機能の権限とプライバシー**: Chrome Web Store 配布の公式 Vibe Browser 拡張機能は広範なブラウザ権限（`debugger`・タブ・全サイトアクセス等）を要求します。導入前に上流のプライバシーポリシー（`https://vibebrowser.app/privacy`）をご確認ください。
 
 ## ライセンスと自由な再改造・再配布
 上流 `@vibebrowser/mcp` に合わせ、**Apache-2.0** ライセンスで公開しています（[`LICENSE`](./LICENSE) を参照）。
