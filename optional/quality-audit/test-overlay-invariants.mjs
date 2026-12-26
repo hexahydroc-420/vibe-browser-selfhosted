@@ -10,19 +10,38 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 const archiveDiff = await import(pathToFileURL(path.join(REPO_ROOT, 'overlay/dist/archive-diff.mjs')).href);
 
-test('all JS/MJS files in overlay/dist, optional, and scripts pass node --check syntax validation', () => {
-  const roots = ['overlay/dist', 'optional/cloudflare-oauth-gateway/src', 'optional/cloudflare-oauth-gateway/tests', 'scripts'];
+test('all JS/MJS files in overlay/dist, optional, and scripts pass recursive node --check syntax validation', () => {
+  const roots = ['overlay/dist', 'optional/cloudflare-oauth-gateway/src', 'optional/cloudflare-oauth-gateway/tests', 'optional/quality-audit', 'scripts'];
   let checked = 0;
-  for (const rel of roots) {
-    const dir = path.join(REPO_ROOT, rel);
-    if (!fs.existsSync(dir)) continue;
-    for (const f of fs.readdirSync(dir)) {
-      if (!/\.(js|mjs)$/.test(f)) continue;
-      execFileSync(process.execPath, ['--check', path.join(dir, f)], { stdio: 'pipe' });
+  function walkCheck(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === 'node_modules' || ent.name === 'dist' && dir.endsWith('installer')) continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) { walkCheck(full); continue; }
+      if (!/\.(js|mjs)$/.test(ent.name)) continue;
+      execFileSync(process.execPath, ['--check', full], { stdio: 'pipe' });
       checked++;
     }
   }
-  assert.ok(checked >= 50, `Expected >= 50 JS/MJS files checked, got ${checked}`);
+  for (const rel of roots) walkCheck(path.join(REPO_ROOT, rel));
+  assert.ok(checked >= 55, `Expected >= 55 JS/MJS files checked, got ${checked}`);
+});
+
+test('overlay/dist source modules contain no eval, new Function, or redirect:follow regressions', () => {
+  const distDir = path.join(REPO_ROOT, 'overlay/dist');
+  const violations = [];
+  for (const ent of fs.readdirSync(distDir, { withFileTypes: true })) {
+    if (!ent.isFile() || !/\.(js|mjs)$/.test(ent.name)) continue;
+    if (ent.name === 'research-public.bundle.mjs') continue;
+    const raw = fs.readFileSync(path.join(distDir, ent.name), 'utf8');
+    // Strip block and line comments so security rationale comments do not false-positive
+    const txt = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    if (/\beval\s*\(/.test(txt)) violations.push({ file: ent.name, rule: 'no-eval' });
+    if (/\bnew\s+Function\s*\(/.test(txt)) violations.push({ file: ent.name, rule: 'no-new-function' });
+    if (/redirect\s*:\s*['"]follow['"]/.test(txt)) violations.push({ file: ent.name, rule: 'no-redirect-follow' });
+  }
+  assert.deepEqual(violations, []);
 });
 
 test('archive-diff.mjs satisfies conservation, reflexivity, CRLF normalization, and maxDiffChars bounds', () => {

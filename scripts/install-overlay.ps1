@@ -1,6 +1,7 @@
 param(
   [string]$InstallDir = "$env:LOCALAPPDATA\vibe-browser-mcp-enhanced",
-  [string]$BaseVersion = "0.3.6"
+  [string]$BaseVersion = "0.3.6",
+  [switch]$Force
 )
 $ErrorActionPreference = "Stop"
 
@@ -34,11 +35,37 @@ if (-not (Test-Path $targetDist)) {
   throw "Expected dist directory not found: $targetDist"
 }
 
+$installedPkgPath = Join-Path $InstallDir "node_modules\@vibebrowser\mcp\package.json"
+if (Test-Path $installedPkgPath) {
+  $installedPkg = Get-Content -LiteralPath $installedPkgPath -Raw | ConvertFrom-Json
+  if (-not $Force -and $installedPkg.version -ne $BaseVersion) {
+    throw "Upstream version mismatch: installed=$($installedPkg.version) expected=$BaseVersion. Re-run with -Force to override."
+  }
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $overlayDist = Join-Path $repoRoot "overlay\dist"
 
-Write-Host "[3/3] Applying sanitized custom overlay from $overlayDist..."
+Write-Host "[3/3] Applying enhanced overlay from $overlayDist..."
+$overlayFiles = @(Get-ChildItem -LiteralPath $overlayDist -File | Sort-Object Name)
 Copy-Item -Path (Join-Path $overlayDist "*") -Destination $targetDist -Force
+
+$manifestFiles = @(foreach ($f in $overlayFiles) {
+  $destFile = Join-Path $targetDist $f.Name
+  [ordered]@{
+    name   = $f.Name
+    sha256 = (Get-FileHash -LiteralPath $destFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    bytes  = (Get-Item -LiteralPath $destFile).Length
+  }
+})
+$manifest = [ordered]@{
+  appliedAt   = (Get-Date).ToUniversalTime().ToString('o')
+  baseVersion = $BaseVersion
+  files       = $manifestFiles
+}
+$manifestPath = Join-Path $targetDist "overlay-manifest.json"
+[IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+Write-Host "Wrote overlay manifest: $manifestPath ($($manifestFiles.Count) files)"
 
 Write-Host ""
 Write-Host "Done! Start local HTTP MCP with:"

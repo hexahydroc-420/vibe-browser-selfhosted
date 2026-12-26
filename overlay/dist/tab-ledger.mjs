@@ -39,8 +39,36 @@ export function extractOpenedTabId(result) {
 
 export function parseListPagesInventory(text) {
   const pages = new Map();
-  for (const line of String(text ?? '').split('\n')) {
-    const m = /^Page\s+(\d+)(\s+\[ACTIVE\])?:\s*(.*)$/.exec(line.trim());
+  const raw = String(text ?? '').trim();
+  if (!raw) return pages;
+
+  // Support structured JSON responses if upstream list_pages evolves to JSON
+  if (raw.startsWith('{') || raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.pages)
+          ? parsed.pages
+          : Array.isArray(parsed?.tabs)
+            ? parsed.tabs
+            : null;
+      if (list) {
+        for (const item of list) {
+          const id = Number(item?.id ?? item?.tabId ?? item?.pageId);
+          if (!Number.isSafeInteger(id) || id <= 0) continue;
+          pages.set(id, { id, active: Boolean(item?.active || item?.isActive || item?.focused) });
+        }
+        return pages;
+      }
+    } catch {
+      // Fall through to line-based parser
+    }
+  }
+
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    const m = /^(?:Page|Tab)\s+#?(\d+)(\s+(?:\[ACTIVE\]|\(active\)|\*))?\s*:/i.exec(trimmed);
     if (!m) continue;
     const id = Number(m[1]);
     if (!Number.isSafeInteger(id) || id <= 0) continue;
