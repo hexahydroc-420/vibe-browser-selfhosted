@@ -10,3 +10,4 @@ node_modules/
 *.pem
 wrangler.jsonc
 optional/cloudflare-oauth-gateway/dist/
+installer/dist/
