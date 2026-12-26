@@ -1,8 +1,8 @@
-# Vibe Browser Self-Hosted（改造版 MCP オーバーレイ）
+# Vibe Browser MCP Enhanced（公式ベース機能拡張・セルフホスト版）
 
 [English README is here (README.md)](./README.md)
 
-[`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`) をベースに、**自宅 PC のセルフホストだけで主機能を完結できる**よう再構成・個人情報除去を行った非公式オーバーレイです。
+[`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`) をベースに大幅な機能拡張・安定化を施し、**自宅 PC のセルフホストだけで主機能を完結できる**よう再構成・個人情報除去を行った非公式オーバーレイです。
 
 複数エンジン並列検索、長文ページのロスレス HTTP 読込、YouTube フルバンドル取得、OOPIF iframe 検査、複数タブ一括抽出、メディア解析、リレー接続の安定化など、主要機能はすべて **ローカル PC 単体** で動作します。**Keenable** や **TinyFish** などの外部リモート MCP、および **Cloudflare Zero Trust MCP Portal / OAuth Gateway** は、必要な人だけが任意で追加できるオプション構成としています。
 
@@ -31,11 +31,15 @@
 ## ディレクトリ構成
 
 ```text
-vibe-browser-selfhosted/
+vibe-browser-mcp-enhanced/
 ├── overlay/dist/                          # @vibebrowser/mcp@0.3.6 に上書きするサニタイズ済み拡張モジュール群
+├── installer/
+│   ├── VibeBrowserMcpEnhanced.iss         # Inno Setup 7 製 Windows GUI インストーラー定義（日本語/英語・管理者権限不要）
+│   └── Build-Installer.ps1                # VibeBrowserMcpEnhanced-Setup-0.3.6.exe と SHA256SUMS.txt を生成
 ├── scripts/
-│   ├── install-overlay.ps1                # Windows 向けワンコマンド導入スクリプト（上流導入＋オーバーレイ適用）
+│   ├── install-overlay.ps1                # Windows 向けワンコマンド CLI 導入スクリプト（上流導入＋オーバーレイ適用）
 │   ├── Start-LocalHttpMcp.ps1             # ローカル Streamable HTTP MCP 起動スクリプト（127.0.0.1:8788/mcp）
+│   ├── Set-VibeBackgroundPriority.ps1     # 裏方ブラウザ優先度を BelowNormal へ降格（メイン音声途切れ防止）
 │   ├── Check-VibeLocalHealth.mjs          # ローカル HTTP MCP・アーカイブ・予算機能疎通プローブ
 │   ├── Set-ResearchProviderKeys.ps1       # 任意：Keenable / TinyFish / IA SPN2 キーの NTFS ACL 保護保存
 │   ├── Select-VibeLocalSession.mjs        # アクティブなリレーセッション選択ヘルパー
@@ -63,13 +67,18 @@ vibe-browser-selfhosted/
 - **Chromium 系ブラウザ**（Microsoft Edge / Edge Beta / Chrome）に Vibe Browser 拡張機能を導入し、ローカルリレーへ接続済みであること
 - *（任意・メディア/PDF/OCR 利用時）* `ffmpeg` / `ffprobe` / `python` が `PATH` にあること（または環境変数で指定）
 
-### 1. 上流パッケージ導入＆オーバーレイ適用
+### 導入方法 A：Windows GUI インストーラー（新規導入におすすめ）
+1. [GitHub Releases](https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced/releases) から `VibeBrowserMcpEnhanced-Setup-0.3.6.exe` をダウンロードします（必要に応じて `SHA256SUMS.txt` でハッシュ照合）。
+2. インストーラーを実行します（管理者権限不要・`%LOCALAPPDATA%\vibe-browser-mcp-enhanced` へ導入し、上流 `@vibebrowser/mcp@0.3.6` 導入＋オーバーレイ適用・スタートメニュー登録・公式拡張機能ページへの 1 クリック誘導まで自動で行います）。
+   - ※未署名の個人 OSS ビルドのため、初回起動時に Windows SmartScreen 警告が出る場合があります（`詳細情報` → `実行` で進めるか、Inno Setup 6/7 を使って `.\installer\Build-Installer.ps1` でソースから自前ビルドできます）。
+
+### 導入方法 B：ソースからの CLI 導入
 ```powershell
-git clone https://github.com/hexahydroc-420/vibe-browser-selfhosted.git
-cd vibe-browser-selfhosted
+git clone https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced.git
+cd vibe-browser-mcp-enhanced
 powershell -ExecutionPolicy Bypass -File .\scripts\install-overlay.ps1
 ```
-既定では `%LOCALAPPDATA%\vibe-browser-selfhosted` に導入されます。別フォルダへ入れる場合は `-InstallDir "C:\Apps\vibebrowser-mcp"` を指定してください。
+既定では `%LOCALAPPDATA%\vibe-browser-mcp-enhanced` に導入されます。別フォルダへ入れる場合は `-InstallDir "C:\Apps\vibebrowser-mcp"` を指定してください。
 
 ### 2. ローカル Streamable HTTP MCP サーバーを起動
 ```powershell

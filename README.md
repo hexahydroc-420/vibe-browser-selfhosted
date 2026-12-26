@@ -1,8 +1,8 @@
-# Vibe Browser Self-Hosted (Extended MCP Overlay)
+# Vibe Browser MCP Enhanced (Extended Self-Hosted Overlay)
 
 [日本語版 README はこちら (README_ja.md)](./README_ja.md)
 
-An unofficial, sanitized, **self-hosted PC-first** customization overlay for [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
+An unofficial, sanitized, **self-hosted PC-first** enhancement overlay built on top of [`@vibebrowser/mcp`](https://www.npmjs.com/package/@vibebrowser/mcp) (`0.3.6`).
 
 All core capabilities—multi-engine background search, lossless long-document HTTP reading, YouTube full-bundle extraction, OOPIF iframe inspection, batch tab extraction, media inspection, and resilient relay handling—run **directly on your own PC** without requiring any third-party cloud service. External remote MCP services (such as **Keenable**, **TinyFish**, or a **Cloudflare Zero Trust MCP Portal / OAuth Gateway**) are strictly **optional plug-in add-ons**.
 
@@ -31,11 +31,15 @@ All core capabilities—multi-engine background search, lossless long-document H
 ## Repository Layout
 
 ```text
-vibe-browser-selfhosted/
+vibe-browser-mcp-enhanced/
 ├── overlay/dist/                          # Sanitized custom/patched modules applied on top of @vibebrowser/mcp@0.3.6
+├── installer/
+│   ├── VibeBrowserMcpEnhanced.iss         # Inno Setup 7 bilingual (EN/JA) per-user Windows GUI installer script
+│   └── Build-Installer.ps1                # Compiles VibeBrowserMcpEnhanced-Setup-0.3.6.exe + SHA256SUMS.txt
 ├── scripts/
-│   ├── install-overlay.ps1                # One-command Windows installer (installs upstream + applies overlay)
+│   ├── install-overlay.ps1                # One-command Windows CLI installer (installs upstream + applies overlay)
 │   ├── Start-LocalHttpMcp.ps1             # Local self-hosted Streamable HTTP MCP launcher (127.0.0.1:8788/mcp)
+│   ├── Set-VibeBackgroundPriority.ps1     # Lowers dedicated AI browser priority to BelowNormal (audio protection)
 │   ├── Check-VibeLocalHealth.mjs          # Portable local HTTP MCP & archive/budget capability probe
 │   ├── Set-ResearchProviderKeys.ps1       # Optional local NTFS-ACL-locked key setup (Keenable / TinyFish / IA SPN2)
 │   ├── Select-VibeLocalSession.mjs        # Active browser relay session selector
@@ -63,13 +67,18 @@ vibe-browser-selfhosted/
 - **Chromium-based browser** (Microsoft Edge / Edge Beta / Chrome) with the Vibe Browser extension installed and connected to the local relay.
 - *(Optional for media/PDF/OCR tools)* `ffmpeg`, `ffprobe`, and `python` on `PATH` (or set `VIBE_FFMPEG_PATH`, `VIBE_FFPROBE_PATH`, `VIBE_PYTHON_PATH`).
 
-### 1. Install Upstream + Apply Overlay
+### Option A: Windows GUI Installer (Recommended for New Users)
+1. Download `VibeBrowserMcpEnhanced-Setup-0.3.6.exe` (and verify `SHA256SUMS.txt`) from the [GitHub Releases](https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced/releases) page.
+2. Run the installer (no administrator privileges required; installs into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced`, automatically installs upstream `@vibebrowser/mcp@0.3.6` + applies the overlay, creates Start Menu shortcuts, and offers a 1-click link to install the official Vibe Browser extension).
+   - *Note*: Because this is an unsigned community OSS build, Windows SmartScreen may show a warning on first launch (`More info` -> `Run anyway`), or you can inspect and compile the installer yourself with Inno Setup 6/7 via `.\installer\Build-Installer.ps1`.
+
+### Option B: CLI Install from Source
 ```powershell
-git clone https://github.com/hexahydroc-420/vibe-browser-selfhosted.git
-cd vibe-browser-selfhosted
+git clone https://github.com/hexahydroc-420/vibe-browser-mcp-enhanced.git
+cd vibe-browser-mcp-enhanced
 powershell -ExecutionPolicy Bypass -File .\scripts\install-overlay.ps1
 ```
-By default this installs into `%LOCALAPPDATA%\vibe-browser-selfhosted`. Pass `-InstallDir "C:\Apps\vibebrowser-mcp"` to choose another folder.
+By default this installs into `%LOCALAPPDATA%\vibe-browser-mcp-enhanced`. Pass `-InstallDir "C:\Apps\vibebrowser-mcp"` to choose another folder.
 
 ### 2. Start the Local Streamable HTTP MCP Server
 ```powershell

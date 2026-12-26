@@ -1,5 +1,5 @@
 param(
-  [string]$InstallDir = "$env:LOCALAPPDATA\vibe-browser-selfhosted",
+  [string]$InstallDir = "$env:LOCALAPPDATA\vibe-browser-mcp-enhanced",
   [string]$BindHost = "127.0.0.1",
   [int]$Port = 8788,
   [string]$Path = "/mcp",
@@ -15,7 +15,7 @@ if (-not (Test-Path $cli)) {
 }
 
 $env:VIBE_LOCAL_SEARCH_MODE = $LocalSearchMode
-Write-Host "Starting self-hosted Vibe Browser HTTP MCP on http://${BindHost}:${Port}${Path} (VIBE_LOCAL_SEARCH_MODE=$LocalSearchMode)"
+Write-Host "Starting Vibe Browser MCP Enhanced HTTP server on http://${BindHost}:${Port}${Path} (VIBE_LOCAL_SEARCH_MODE=$LocalSearchMode)"
 & node $cli start `
   --transport http `
   --host $BindHost `
