@@ -1,5 +1,5 @@
 param(
-  [string]$InstallDir = "$env:LOCALAPPDATA\vibe-browser-selfhosted",
+  [string]$InstallDir = "$env:LOCALAPPDATA\vibe-browser-mcp-enhanced",
   [string]$BaseVersion = "0.3.6"
 )
 $ErrorActionPreference = "Stop"
@@ -11,7 +11,7 @@ $pkgJson = Join-Path $InstallDir "package.json"
 if (-not (Test-Path $pkgJson)) {
   @"
 {
-  "name": "vibe-browser-selfhosted-runtime",
+  "name": "vibe-browser-mcp-enhanced-runtime",
   "version": "1.0.0",
   "private": true,
   "dependencies": {
